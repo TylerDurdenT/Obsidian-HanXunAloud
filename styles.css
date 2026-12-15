@@ -1,0 +1,443 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* 样子照汉埙Reader 的「声与纸」（docs/specs/visual-language.md）：纸、墨两层中性色铺底，一屏只亮一方印，
+   印是汉埙的陶土色 #B5603A（夜里提亮成 #C8714A）。念到的那句用一道细墨线托着，底下一层很淡的陶土色，
+   墨线的粗细跟着声音起伏（--hanxun-aloud-ink，播放条每一帧改，减少动态效果时不动） */
+body {
+  --hanxun-aloud-clay: #b5603a;
+  --hanxun-aloud-paper: #f4ebdd;
+  --hanxun-aloud-wash: rgba(181, 96, 58, 0.1);
+}
+
+.theme-dark {
+  --hanxun-aloud-clay: #c8714a;
+  --hanxun-aloud-wash: rgba(200, 113, 74, 0.16);
+}
+
+/* 念到的那句：一层很淡的陶土色底（编辑器里是 CodeMirror 的标记，阅读视图里是 ::highlight(hanxun-aloud)），
+   线是什么样看 body 上的类：毛笔（默认）另画一层 SVG，细线、水波是下划线，只留底色的什么线都不画 */
+.hanxun-aloud-speaking {
+  background-color: var(--hanxun-aloud-wash);
+  border-radius: 2px;
+}
+
+::highlight(hanxun-aloud) {
+  background-color: var(--hanxun-aloud-wash);
+}
+
+.hanxun-aloud-ink-line .hanxun-aloud-speaking,
+.hanxun-aloud-ink-wave .hanxun-aloud-speaking,
+.hanxun-aloud-ink-brush.hanxun-aloud-no-cm-brush .hanxun-aloud-speaking {
+  text-decoration-line: underline;
+  text-decoration-color: color-mix(in srgb, var(--text-normal) 70%, transparent);
+  text-decoration-thickness: var(--hanxun-aloud-ink, 2px);
+  text-underline-offset: 4px;
+}
+
+.hanxun-aloud-ink-line ::highlight(hanxun-aloud),
+.hanxun-aloud-ink-wave ::highlight(hanxun-aloud) {
+  text-decoration-line: underline;
+  text-decoration-color: color-mix(in srgb, var(--text-normal) 70%, transparent);
+  text-decoration-thickness: var(--hanxun-aloud-ink, 2px);
+  text-underline-offset: 4px;
+}
+
+.hanxun-aloud-ink-wave .hanxun-aloud-speaking {
+  text-decoration-style: wavy;
+}
+
+.hanxun-aloud-ink-wave ::highlight(hanxun-aloud) {
+  text-decoration-style: wavy;
+}
+
+/* 毛笔那一层：编辑器里是 CodeMirror 的 layer，阅读视图里是挂在能滚的框里的一层，都不挡鼠标 */
+.hanxun-aloud-brush-layer {
+  pointer-events: none;
+  color: var(--text-normal);
+}
+
+.markdown-preview-view:has(> .hanxun-aloud-brush-layer) {
+  position: relative;
+}
+
+.markdown-preview-view > .hanxun-aloud-brush-layer,
+.hanxun-aloud-brush {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+.hanxun-aloud-brush-layer svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+}
+
+/* 侧边栏的印在念的时候亮成陶土色 */
+.hanxun-aloud-ribbon.is-active {
+  color: var(--hanxun-aloud-clay);
+}
+
+.hanxun-aloud-status {
+  cursor: pointer;
+  gap: 5px;
+}
+
+.hanxun-aloud-tiny-seal {
+  width: 11px;
+  height: 11px;
+  flex: none;
+}
+
+.hanxun-aloud-tiny-seal rect {
+  fill: var(--hanxun-aloud-clay);
+}
+
+.hanxun-aloud-tiny-seal path {
+  fill: var(--hanxun-aloud-paper);
+}
+
+.hanxun-aloud-status.is-paused .hanxun-aloud-tiny-seal rect {
+  fill: none;
+  stroke: var(--hanxun-aloud-clay);
+  stroke-width: 6;
+}
+
+.hanxun-aloud-status.is-paused .hanxun-aloud-tiny-seal path {
+  fill: var(--hanxun-aloud-clay);
+}
+
+.hanxun-aloud-status:not(.is-active) {
+  display: none;
+}
+
+/* ---- 播放条：浮在笔记底下正中的一颗胶囊 ---- */
+.view-content:has(> .hanxun-aloud-bar) {
+  position: relative;
+}
+
+.hanxun-aloud-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  z-index: var(--layer-cover, 5);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 5px 10px 5px 6px;
+  max-width: calc(100% - 32px);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--background-primary) 88%, transparent);
+  backdrop-filter: blur(10px);
+  box-shadow: var(--shadow-s);
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+  user-select: none;
+  /* 墨落纸：从底下浮上来、淡入，快起慢收、不回弹（汉埙阅读的那条曲线） */
+  animation: hanxun-aloud-rise 360ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes hanxun-aloud-rise {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+}
+
+/* 「记」：一方描边的小印，楷体的字；盖一下时陶土色填满、缩一下、退回描边 */
+.hanxun-aloud-ji {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  margin: 0 4px;
+  border: 1.5px solid currentColor;
+  border-radius: 4px;
+  background: none;
+  font-family: 'Kaiti SC', 'STKaiti', 'KaiTi', 'BiauKai', 'LXGW WenKai', serif;
+  font-size: 15px;
+  line-height: 1;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.hanxun-aloud-ji:hover {
+  color: var(--text-normal);
+  background: none;
+}
+
+.hanxun-aloud-ji.is-stamping {
+  animation: hanxun-aloud-stamp 520ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes hanxun-aloud-stamp {
+  0% {
+    transform: scale(1);
+  }
+  18% {
+    transform: scale(0.86);
+    background: var(--hanxun-aloud-clay);
+    border-color: var(--hanxun-aloud-clay);
+    color: var(--hanxun-aloud-paper);
+  }
+  55% {
+    transform: scale(1);
+    background: var(--hanxun-aloud-clay);
+    border-color: var(--hanxun-aloud-clay);
+    color: var(--hanxun-aloud-paper);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* 进度条句子不多时是一排竹简，一句一枚 */
+.hanxun-aloud-progress .hx-track.is-slips {
+  display: flex;
+  gap: 1.5px;
+  height: 9px;
+  background: none;
+}
+
+.hanxun-aloud-progress .hx-track.is-slips .hx-fill {
+  display: none;
+}
+
+.hx-slip {
+  flex: 1;
+  min-width: 1px;
+  border-radius: 1px;
+  background: var(--background-modifier-border);
+  transition: background-color 200ms ease-out;
+}
+
+.hx-slip.is-read {
+  background: color-mix(in srgb, var(--text-muted) 70%, transparent);
+}
+
+.hx-slip.is-now {
+  background: var(--text-normal);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hanxun-aloud-bar,
+  .hanxun-aloud-ji.is-stamping {
+    animation: none;
+  }
+}
+
+.hanxun-aloud-bar button {
+  box-shadow: none;
+}
+
+.hanxun-aloud-btn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+}
+
+/* 中间那方印：念着是盖下去的实印，暂停时退成描边 */
+.hanxun-aloud-seal {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  padding: 2px;
+  margin: 0 4px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  transition: transform 120ms ease-out;
+}
+
+.hanxun-aloud-seal:hover {
+  background: none;
+}
+
+.hanxun-aloud-seal:active {
+  transform: scale(0.94);
+}
+
+.hanxun-aloud-seal svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.hanxun-aloud-seal .hx-seal-face {
+  fill: var(--hanxun-aloud-clay);
+  stroke: var(--hanxun-aloud-clay);
+  stroke-width: 5;
+  transition: fill 160ms ease-out;
+}
+
+.hanxun-aloud-seal .hx-seal-glyph {
+  fill: var(--hanxun-aloud-paper);
+  transition: fill 160ms ease-out;
+}
+
+.hanxun-aloud-bar.is-paused .hx-seal-face {
+  fill: transparent;
+}
+
+.hanxun-aloud-bar.is-paused .hx-seal-glyph {
+  fill: var(--hanxun-aloud-clay);
+}
+
+/* 印下沿那道跟着声音起伏的墨线 */
+.hanxun-aloud-ink {
+  position: absolute;
+  left: 7px;
+  right: 7px;
+  bottom: -3px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--text-normal);
+  transform-origin: center;
+  opacity: 0.5;
+}
+
+.hanxun-aloud-bar.is-paused .hanxun-aloud-ink {
+  opacity: 0.2 !important;
+  transform: scaleX(0.35) !important;
+}
+
+.hanxun-aloud-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 8px;
+  min-width: 0;
+}
+
+.hanxun-aloud-progress .hx-track {
+  position: relative;
+  width: 120px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--background-modifier-border);
+  cursor: pointer;
+}
+
+/* 轨道细，点的地方往上下各放宽一点 */
+.hanxun-aloud-progress .hx-track::before {
+  content: '';
+  position: absolute;
+  inset: -8px 0;
+}
+
+.hanxun-aloud-progress .hx-fill {
+  height: 100%;
+  border-radius: 2px;
+  background: var(--text-muted);
+  transition: width 200ms ease-out;
+}
+
+.hanxun-aloud-progress .hx-count {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.hanxun-aloud-progress .hx-tag {
+  padding: 0 6px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 999px;
+  font-size: var(--font-ui-smaller);
+  white-space: nowrap;
+}
+
+.hanxun-aloud-progress .hx-tag.is-hidden {
+  display: none;
+}
+
+.hanxun-aloud-speed {
+  min-width: 46px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: none;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+/* 语速面板：一把尺和四颗常用的 */
+.hanxun-aloud-panel {
+  position: absolute;
+  right: 40px;
+  bottom: calc(100% + 8px);
+  width: 240px;
+  padding: 12px 14px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 12px;
+  background: var(--background-primary);
+  box-shadow: var(--shadow-l);
+}
+
+.hanxun-aloud-panel .hx-now {
+  text-align: center;
+  font-size: var(--font-ui-medium);
+  color: var(--text-normal);
+  font-variant-numeric: tabular-nums;
+}
+
+.hanxun-aloud-panel .hx-ruler {
+  width: 100%;
+  margin: 8px 0 2px;
+  accent-color: var(--text-normal);
+}
+
+.hanxun-aloud-panel .hx-marks {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-faint);
+}
+
+.hanxun-aloud-panel .hx-quick {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.hanxun-aloud-panel .hx-quick button {
+  flex: 1;
+  height: 26px;
+  padding: 0;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+}
+
+.hanxun-aloud-panel .hx-quick button.is-active {
+  color: var(--text-normal);
+  outline: 1px solid var(--text-normal);
+}
+
+/* 窗口窄的时候收起进度条和存 MP3 */
+@media (max-width: 560px) {
+  .hanxun-aloud-progress .hx-track,
+  .hanxun-aloud-bar .hx-mp3 {
+    display: none;
+  }
+}
+
+/* 存 MP3 的进度、存好了的两颗按钮 */
+.hanxun-aloud-notice-btn {
+  margin-left: 8px;
+  margin-top: 6px;
+}
+
+.hanxun-aloud-notice-row {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.hanxun-aloud-probe {
+  user-select: text;
+  white-space: pre-wrap;
+  font-size: var(--font-ui-smaller);
+  padding: var(--size-4-2);
+  background: var(--background-secondary);
+  border-radius: var(--radius-s);
+}

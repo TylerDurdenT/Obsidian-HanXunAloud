@@ -1,0 +1,41 @@
+# 作者在 GitHub 上建一个和 manifest.json 里 version 一样的标签（比如 0.2.0，前面不加 v），这里就自动跑一遍检查、
+# 编好 main.js，把 main.js、manifest.json、styles.css 三个文件挂到同名的 Release 上（先是草稿，作者看过点 Publish），
+# 再给这三个文件做 GitHub 的构建出处证明（Obsidian 社区目录以后会把它算进评分）。
+# Actions 跑不起来时（比如账单出了问题），照 README 里「手动发版」的办法：本机 npm run release，再把 build/release/ 里的三个文件挂到 Release 上
+name: release
+on:
+  push:
+    tags: ['[0-9]+.[0-9]+.[0-9]+']
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node tools/release.mjs ${{ github.ref_name }}
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            build/release/main.js
+            build/release/manifest.json
+            build/release/styles.css
+      # 作者在网页上建 Release 时顺手建的标签也会触发这里：那个 Release 已经有了，就只把三个文件挂上去
+      - name: 起草 Release，或者给已有的挂上文件
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          files="build/release/main.js build/release/manifest.json build/release/styles.css"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" $files --clobber
+          else
+            gh release create "$TAG" --draft --title "$TAG" --notes-file build/release/notes.md $files
+          fi

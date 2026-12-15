@@ -1,0 +1,6 @@
+node_modules/
+build/
+main.js
+*.mp3
+data.json
+.DS_Store

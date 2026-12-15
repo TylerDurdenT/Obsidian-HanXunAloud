@@ -1,0 +1,38 @@
+{
+  "name": "hanxun-aloud",
+  "version": "0.3.0",
+  "private": true,
+  "description": "汉埙朗读 HanXun Aloud: read Obsidian notes aloud with Edge voices, sentence by sentence",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "scripts": {
+    "build": "node esbuild.config.mjs production",
+    "dev": "node esbuild.config.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test test/*.test.ts",
+    "probe": "node esbuild.config.mjs probe && node build/probe.cjs",
+    "check": "sh tools/check.sh",
+    "shots": "node tools/shots/shots.mjs",
+    "lint": "eslint .",
+    "release": "node tools/release.mjs",
+    "smoke": "node esbuild.config.mjs production && node tools/smoke/smoke.mjs"
+  },
+  "dependencies": {
+    "ws": "^8.23.0"
+  },
+  "devDependencies": {
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.43.13",
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.5",
+    "@types/ws": "^8.18.2",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.15.0",
+    "eslint-plugin-obsidianmd": "^0.6.0",
+    "obsidian": "^1.14.4",
+    "playwright-core": "^1.65.1",
+    "tsx": "^4.23.15",
+    "typescript": "~6.0.0",
+    "typescript-eslint": "^8.73.0"
+  }
+}
