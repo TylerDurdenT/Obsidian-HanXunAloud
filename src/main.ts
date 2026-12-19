@@ -23,6 +23,7 @@ import { GLYPH_PATH, ICON_ID, ICON_SVG } from './ui/icon'
 import { PlayBar } from './ui/playbar'
 import { AloudSettingTab } from './ui/settings-tab'
 import { addNotes, chapterStarts, deletePath, moveItem, nextChapter, previousChapter, removeAt, renamePath } from './playlist/playlist'
+import { ListPlayer, pickTab } from './playlist/player'
 import { AddFolderModal, PLAYLIST_VIEW, playlistView } from './ui/playlist-view'
 import type { PlaylistHost } from './ui/playlist-view'
 
@@ -70,7 +71,27 @@ export default class HanXunAloud extends Plugin {
   /** 这篇笔记里每一章从哪开始（标题的位置），「上一章」「下一章」用 */
   private chapters: number[] = []
   /** 念朗读列表用的那个标签页：一篇念完下一篇还开在这里，不去换掉你正在写的那一页 */
-  private listLeaf: WorkspaceLeaf | null = null
+  /** 念列表时插件自己开的那一页，和插件放进去的那篇（只换这一页，用户的标签页不动） */
+  private listTab: { leaf: WorkspaceLeaf, file: TFile } | null = null
+  private readonly player = new ListPlayer<TFile, MarkdownView>({
+    items: () => this.prefs.playlist.items,
+    find: (p) => {
+      const f = this.app.vault.getFileByPath(p)
+      return f?.extension === 'md' ? f : null
+    },
+    open: (f, focus) => this.openForList(f, focus),
+    shows: (mv, f) => mv.file === f,
+    start: (mv, i) => {
+      if (!this.read(mv, 'top', i, true)) return false
+      this.prefs.playlist.index = i
+      this.listChanged()
+      return true
+    },
+    done: (auto, d) => {
+      new Notice(t(d > 0 ? 'listDone' : 'listFirst'))
+      if (auto) this.listChanged()
+    },
+  })
   private readonly listWatchers = new Set<() => void>()
 
   /** 装不上时别悄悄消失：弹一句话、在控制台里留下原因（2026-11-18 插件整个不见了，看不出是哪里抛的错） */
@@ -187,7 +208,7 @@ export default class HanXunAloud extends Plugin {
     const host: PlaylistHost = {
       list: () => this.prefs.playlist,
       playing: () => this.session?.listAt ?? -1,
-      playAt: (i) => void this.playList(i),
+      playAt: (i) => void this.player.play(i),
       addActive: () => this.addActive(),
       addFolder: (folder) => this.addFolder(folder),
       remove: (i) => this.editList(() => {
@@ -290,7 +311,7 @@ export default class HanXunAloud extends Plugin {
         addNotes(this.prefs.playlist, paths, 'replace')
         if (this.session) this.session.listAt = -1
         this.listChanged()
-        void this.playList(0)
+        void this.player.play(0)
       } else {
         this.addPaths(paths)
       }
@@ -309,54 +330,32 @@ export default class HanXunAloud extends Plugin {
   }
 
   /**
-   * 从列表的第 i 篇念起。找不到的笔记（删了、挪走了没跟上）跳过。笔记已经开着就在那一页念，
-   * 不然开在念列表用的那个标签页里（第一次新开一个），不换掉你正在写的那一页（念的时候不打扰，作者 2026-11-17）
+   * 念列表时把笔记开在哪：已经开着就在那一页念，不然开在插件自己开的那个标签页里（第一次新开一个），
+   * 不换掉用户自己的标签页（念的时候不打扰，作者 2026-11-17）。先来后到、念错笔记的事归 ListPlayer 管
    */
-  private async playList(i: number, auto = false): Promise<void> {
-    const list = this.prefs.playlist
-    for (; i < list.items.length; i++) {
-      const file = this.app.vault.getFileByPath(list.items[i])
-      if (!file || file.extension !== 'md') continue
-      const mv = await this.openForList(file, !auto)
-      if (!mv) return
-      list.index = i
-      this.read(mv, 'top', i)
-      this.listChanged()
-      return
-    }
-    if (auto) new Notice(t('listDone'))
-    this.listChanged()
-  }
-
   private async openForList(file: TFile, focus: boolean): Promise<MarkdownView | null> {
     const ws = this.app.workspace
-    let leaf: WorkspaceLeaf | null = null
-    let reuse: WorkspaceLeaf | null = null
+    const tabs: Array<{ leaf: WorkspaceLeaf, file: TFile | null }> = []
     ws.iterateAllLeaves((l) => {
-      if (!leaf && l.view instanceof MarkdownView && l.view.file === file) leaf = l
-      if (l === this.listLeaf && l.view instanceof MarkdownView) reuse = l
+      if (l.view instanceof MarkdownView) tabs.push({ leaf: l, file: l.view.file })
     })
-    if (!leaf) leaf = reuse
-    if (!leaf) leaf = ws.getLeaf('tab')
-    const target: WorkspaceLeaf = leaf
-    if (!(target.view instanceof MarkdownView) || target.view.file !== file) await target.openFile(file, { active: focus })
-    await target.loadIfDeferred?.()
-    if (focus) ws.setActiveLeaf(target, { focus: false })
-    this.listLeaf = target
-    return target.view instanceof MarkdownView ? target.view : null
+    const picked = pickTab(tabs, file, this.listTab)
+    const showing = picked !== 'new' && tabs.some((x) => x.leaf === picked && x.file === file)
+    const leaf = picked === 'new' ? ws.getLeaf('tab') : picked
+    if (!showing) await leaf.openFile(file, { active: focus })
+    await leaf.loadIfDeferred?.()
+    if (focus) ws.setActiveLeaf(leaf, { focus: false })
+    // 只有插件开进去的才记成自己的；用户本来开着的那页念完了还归用户
+    if (!showing) this.listTab = { leaf, file }
+    else if (this.listTab?.leaf === leaf) this.listTab = { leaf, file }
+    return leaf.view instanceof MarkdownView ? leaf.view : null
   }
 
-  /** 列表里的上一篇、下一篇。没在念列表时，从列表上次念到的那篇往前、往后数 */
+  /** 列表里的上一篇、下一篇。没在念列表时，从列表上次念到的那篇往前、往后数；找不到的往同一个方向接着找 */
   private async stepList(d: 1 | -1): Promise<void> {
-    const list = this.prefs.playlist
     const at = this.session?.listAt ?? -1
-    const from = at >= 0 ? at : list.index
-    const to = from + d
-    if (to < 0 || to >= list.items.length) {
-      new Notice(t(d > 0 ? 'listDone' : 'listFirst'))
-      return
-    }
-    await this.playList(to)
+    const from = at >= 0 ? at : this.prefs.playlist.index
+    await this.player.play(from + d, d)
   }
 
   /** 上一章、下一章：章是这篇笔记里最大的两级标题。最后一章再按「下一章」，在列表里就念下一篇 */
@@ -489,12 +488,15 @@ export default class HanXunAloud extends Plugin {
     this.read(mv, where)
   }
 
-  private read(mv: MarkdownView, where: 'top' | 'cursor', listAt = -1): void {
+  /** 念这一页；没有能念的给 false（列表里跳过空笔记时 quiet，不一篇篇弹提示） */
+  private read(mv: MarkdownView, where: 'top' | 'cursor', listAt = -1, quiet = false): boolean {
     const picked = this.pick(mv, where)
     if (!picked) {
-      new Notice(t('nothing'))
-      return
+      if (!quiet) new Notice(t('nothing'))
+      return false
     }
+    // 念了别的（或列表里的这篇），还在路上的切篇都作废
+    this.player.cancel()
     this.endSession()
     // Obsidian 的编辑器底下是 CodeMirror 6，公开的类型里没写，各家插件都这样取
     const cm = (mv.editor as unknown as { cm?: EditorView }).cm ?? null
@@ -506,6 +508,7 @@ export default class HanXunAloud extends Plugin {
     this.narrator.start(picked.lines, picked.from, picked.to)
     this.setMedia()
     this.refreshUi()
+    return true
   }
 
   private onLine(i: number): void {
@@ -531,7 +534,9 @@ export default class HanXunAloud extends Plugin {
     this.endSession()
     this.refreshUi()
     for (const f of this.listWatchers) f()
-    if (finished && at >= 0) void this.playList(at + 1, true)
+    // 按了停、出错了：还在打开的下一篇也别念了
+    if (!finished) this.player.cancel()
+    else if (at >= 0) void this.player.play(at + 1, 1, true)
   }
 
   private endSession(): void {
