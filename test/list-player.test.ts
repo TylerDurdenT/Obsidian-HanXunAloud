@@ -3,7 +3,7 @@
 // 点了别的篇、把标签页换成了别的笔记。等完回来先核对，不对就不念。
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { ListPlayer, pickTab, type ListDeps } from '../src/playlist/player'
+import { claimTab, ListPlayer, pickTab, type ListDeps } from '../src/playlist/player'
 
 interface View { file: string }
 
@@ -13,13 +13,20 @@ function harness(items: string[], opts: { empty?: string[], missing?: string[], 
   const at: number[] = []
   const done: Array<{ auto: boolean, d: number }> = []
   const opened: string[] = []
+  const focused: string[] = []
+  let inFlight = 0
+  let maxInFlight = 0
   let swap: ((v: View) => void) | null = null
   const deps: ListDeps<string, View> = {
     items: () => items,
     find: (p) => (opts.missing?.includes(p) ? null : p),
-    open: async (f) => {
+    open: async (f, focus, current) => {
       opened.push(f)
+      maxInFlight = Math.max(maxInFlight, ++inFlight)
       await new Promise((r) => setTimeout(r, opts.delays?.[f] ?? 1))
+      inFlight--
+      // 照 main.ts：开好了、还是最新的那次，才把那一页亮到前面
+      if (focus && current()) focused.push(f)
       const v = { file: f }
       swap?.(v)
       return v
@@ -33,7 +40,7 @@ function harness(items: string[], opts: { empty?: string[], missing?: string[], 
     },
     done: (auto, d) => done.push({ auto, d }),
   }
-  return { player: new ListPlayer(deps), started, at, done, opened, onOpen: (f: (v: View) => void) => (swap = f) }
+  return { player: new ListPlayer(deps), started, at, done, opened, focused, maxInFlight: () => maxInFlight, onOpen: (f: (v: View) => void) => (swap = f) }
 }
 
 test('下一篇还在打开时按了停，开好了也不念', async () => {
@@ -101,4 +108,52 @@ test('只换插件自己开的那个标签页，用户的标签页不动', () =>
   assert.equal(pickTab(tabs, 'b.md', { leaf: 'mine', file: 'a.md' }), 'new')
   // 插件开的那页关掉了
   assert.equal(pickTab(tabs, 'b.md', { leaf: 'closed', file: 'a.md' }), 'new')
+})
+
+test('先点 B 再点 C：一次只开一篇，开慢了的 B 不把界面抢回去', async () => {
+  const h = harness(['a.md', 'b.md', 'c.md'], { delays: { 'b.md': 30, 'c.md': 5 } })
+  const pb = h.player.play(1)
+  await new Promise((r) => setTimeout(r, 3))
+  await Promise.all([pb, h.player.play(2)])
+  assert.deepEqual(h.started, ['c.md'])
+  // B 已经在开了；B 开完已经过时，不亮到前面；C 等 B 开完再开，同一个标签页不会被 B 后来盖掉
+  assert.deepEqual(h.focused, ['c.md'])
+  assert.equal(h.maxInFlight(), 1)
+  assert.deepEqual(h.opened, ['b.md', 'c.md'])
+})
+
+test('手动点了 C、还在打开时上一篇自己念完，不被自动续播改成下一篇', async () => {
+  const h = harness(['a.md', 'b.md', 'c.md'], { delays: { 'c.md': 20 } })
+  const manual = h.player.play(2)
+  // A 念完了，onEnd 要接 B
+  const auto = h.player.play(1, 1, true)
+  await Promise.all([manual, auto])
+  assert.deepEqual(h.started, ['c.md'])
+})
+
+test('下一篇还在打开时算在忙，停得下来', async () => {
+  const h = harness(['a.md', 'b.md'], { delays: { 'b.md': 20 } })
+  assert.equal(h.player.pending, false)
+  const p = h.player.play(1, 1, true)
+  assert.equal(h.player.pending, true)
+  h.player.cancel()
+  assert.equal(h.player.pending, false)
+  await p
+  assert.deepEqual(h.started, [])
+})
+
+test('用户把插件那页换成 B、再从列表念 B，那页不重新算插件的，下一篇另开一页', () => {
+  let own: { leaf: string, file: string } | null = { leaf: 'list', file: 'a.md' }
+  // 用户在插件那页里自己打开了 B
+  let tabs = [{ leaf: 'list', file: 'b.md' }]
+  const at = pickTab(tabs, 'b.md', own)
+  assert.equal(at, 'list')
+  own = claimTab(own, 'list', 'b.md', false)
+  assert.deepEqual(own, { leaf: 'list', file: 'a.md' })
+  // 念完 B 接 C：那页是用户的了
+  assert.equal(pickTab(tabs, 'c.md', own), 'new')
+  // 插件自己开进去的才记成自己的
+  own = claimTab(own, 'tab2', 'c.md', true)
+  tabs = [...tabs, { leaf: 'tab2', file: 'c.md' }]
+  assert.equal(pickTab(tabs, 'd.md', own), 'tab2')
 })

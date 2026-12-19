@@ -4,7 +4,7 @@
 # 公开仓放每一版对应的完整源码（AGPL 要给源码）、许可证、README 和发版说明；给开发者和会话看的 CLAUDE.md、AGENTS.md、docs/notes/ 不带过去。
 # 用法：tools/public-snapshot.sh <公开仓的本地目录> [提交，默认 HEAD]。提交、打标签由人来做。
 # 它会清空目标目录里除 .git 以外的东西，所以先核对三件事，任何一件不对就什么都不动（GPT 2026-12-19 审出来的）：
-# 目标是公开仓的克隆（origin 指向 Obsidian-HanXunAloud，不是开发仓）、目标里没有没提交的改动、拷的是提交过的源码不是工作区。
+# 目标是公开仓的克隆（origin 指向 Obsidian-HanXunAloud，不是开发仓）、目标里没有没提交的改动和被忽略的文件、拷的是提交过的源码不是工作区。
 set -e
 cd "$(dirname "$0")/.."
 dest="$1"
@@ -24,8 +24,9 @@ if ! printf '%s\n' "$url" | grep -qiE '[/:]tylerdurdent/obsidian-hanxunaloud(\.g
   echo "目标的 origin 是「$url」，不是公开仓 TylerDurdenT/Obsidian-HanXunAloud，不动。"
   exit 1
 fi
-if [ -n "$(git -C "$dest" status --porcelain)" ]; then
-  echo "目标里有没提交的改动，先处理掉再来（git -C $dest status）。"
+# --ignored：.gitignore 里的东西（data.json、build/、录下来的 mp3）也会被下面清掉，一样要先挪走
+if [ -n "$(git -C "$dest" status --porcelain --ignored)" ]; then
+  echo "目标里有没提交的改动，或者被 .gitignore 忽略的文件，清空会删掉它们，先挪走再来（git -C $dest status --ignored）。"
   exit 1
 fi
 commit="$(git rev-parse --verify "$rev^{commit}")"

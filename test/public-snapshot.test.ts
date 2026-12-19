@@ -47,6 +47,20 @@ test('公开仓里有没提交的改动，什么都不删', () => {
   }
 })
 
+test('公开仓里有被 .gitignore 忽略的文件（data.json、录下来的 mp3），也什么都不删', () => {
+  const dir = repo('https://github.com/tylerdurdent/obsidian-hanxunaloud')
+  try {
+    writeFileSync(join(dir, '.gitignore'), 'data.json\n')
+    spawnSync('git', ['add', '.gitignore'], { cwd: dir, stdio: 'ignore' })
+    spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'ig'], { cwd: dir, stdio: 'ignore' })
+    writeFileSync(join(dir, 'data.json'), '{"rate":1.2}')
+    assert.notEqual(run(dir).status, 0)
+    assert.ok(existsSync(join(dir, 'data.json')))
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('公开仓干净时拷提交过的源码，开发笔记不带过去', () => {
   const dir = repo('git@github.com:TylerDurdenT/Obsidian-HanXunAloud.git')
   try {

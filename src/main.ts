@@ -23,7 +23,7 @@ import { GLYPH_PATH, ICON_ID, ICON_SVG } from './ui/icon'
 import { PlayBar } from './ui/playbar'
 import { AloudSettingTab } from './ui/settings-tab'
 import { addNotes, chapterStarts, deletePath, moveItem, nextChapter, previousChapter, removeAt, renamePath } from './playlist/playlist'
-import { ListPlayer, pickTab } from './playlist/player'
+import { claimTab, ListPlayer, pickTab } from './playlist/player'
 import { AddFolderModal, PLAYLIST_VIEW, playlistView } from './ui/playlist-view'
 import type { PlaylistHost } from './ui/playlist-view'
 
@@ -79,7 +79,7 @@ export default class HanXunAloud extends Plugin {
       const f = this.app.vault.getFileByPath(p)
       return f?.extension === 'md' ? f : null
     },
-    open: (f, focus) => this.openForList(f, focus),
+    open: (f, focus, current) => this.openForList(f, focus, current),
     shows: (mv, f) => mv.file === f,
     start: (mv, i) => {
       if (!this.read(mv, 'top', i, true)) return false
@@ -135,7 +135,7 @@ export default class HanXunAloud extends Plugin {
       prev: () => this.narrator.jump(this.narrator.cur - 1),
       next: () => this.narrator.jump(this.narrator.cur + 1),
       jump: (i) => this.narrator.jump(i),
-      stop: () => this.narrator.stop(),
+      stop: () => this.stopAll(),
       exportMp3: () => this.exportReading(),
       setRate: (r) => void this.setRate(r),
       mark: () => this.mark(),
@@ -150,7 +150,7 @@ export default class HanXunAloud extends Plugin {
 
     addIcon(ICON_ID, ICON_SVG)
     this.ribbon = this.addRibbonIcon(ICON_ID, t('ribbonRead'), () => {
-      if (this.narrator.active) this.narrator.stop()
+      if (this.narrator.active || this.player.pending) this.stopAll()
       else this.readActive('cursor')
     })
     this.ribbon.addClass('hanxun-aloud-ribbon')
@@ -179,7 +179,12 @@ export default class HanXunAloud extends Plugin {
     this.addCommand({ id: 'read', name: t('cmdRead'), callback: () => this.readActive('cursor') })
     this.addCommand({ id: 'read-note', name: t('cmdReadAll'), callback: () => this.readActive('top') })
     this.addCommand({ id: 'pause', name: t('cmdPause'), checkCallback: (c) => this.whenReading(c, () => this.togglePause()) })
-    this.addCommand({ id: 'stop', name: t('cmdStop'), checkCallback: (c) => this.whenReading(c, () => this.narrator.stop()) })
+    this.addCommand({ id: 'stop', name: t('cmdStop'), checkCallback: (c) => {
+      // 下一篇还在打开、还没开念时也能停
+      if (!this.narrator.active && !this.player.pending) return false
+      if (!c) this.stopAll()
+      return true
+    } })
     this.addCommand({ id: 'previous', name: t('barPrev'), checkCallback: (c) => this.whenReading(c, () => this.narrator.jump(this.narrator.cur - 1)) })
     this.addCommand({ id: 'next', name: t('barNext'), checkCallback: (c) => this.whenReading(c, () => this.narrator.jump(this.narrator.cur + 1)) })
     this.addCommand({ id: 'locate', name: t('barLocate'), checkCallback: (c) => this.whenReading(c, () => this.locate()) })
@@ -333,7 +338,7 @@ export default class HanXunAloud extends Plugin {
    * 念列表时把笔记开在哪：已经开着就在那一页念，不然开在插件自己开的那个标签页里（第一次新开一个），
    * 不换掉用户自己的标签页（念的时候不打扰，作者 2026-11-17）。先来后到、念错笔记的事归 ListPlayer 管
    */
-  private async openForList(file: TFile, focus: boolean): Promise<MarkdownView | null> {
+  private async openForList(file: TFile, focus: boolean, current: () => boolean): Promise<MarkdownView | null> {
     const ws = this.app.workspace
     const tabs: Array<{ leaf: WorkspaceLeaf, file: TFile | null }> = []
     ws.iterateAllLeaves((l) => {
@@ -342,12 +347,12 @@ export default class HanXunAloud extends Plugin {
     const picked = pickTab(tabs, file, this.listTab)
     const showing = picked !== 'new' && tabs.some((x) => x.leaf === picked && x.file === file)
     const leaf = picked === 'new' ? ws.getLeaf('tab') : picked
-    if (!showing) await leaf.openFile(file, { active: focus })
+    if (!showing) await leaf.openFile(file, { active: false })
     await leaf.loadIfDeferred?.()
-    if (focus) ws.setActiveLeaf(leaf, { focus: false })
-    // 只有插件开进去的才记成自己的；用户本来开着的那页念完了还归用户
-    if (!showing) this.listTab = { leaf, file }
-    else if (this.listTab?.leaf === leaf) this.listTab = { leaf, file }
+    // 开好时已经点了别的篇、按了停，就别把这页亮到前面抢界面
+    if (focus && current()) ws.setActiveLeaf(leaf, { focus: false })
+    // 只有插件开进去的才记成自己的；用户本来开着的那页（哪怕是用户在插件那页里换过去的）还归用户
+    this.listTab = claimTab(this.listTab, leaf, file, !showing)
     return leaf.view instanceof MarkdownView ? leaf.view : null
   }
 
@@ -356,6 +361,13 @@ export default class HanXunAloud extends Plugin {
     const at = this.session?.listAt ?? -1
     const from = at >= 0 ? at : this.prefs.playlist.index
     await this.player.play(from + d, d)
+  }
+
+  /** 停：正在念的停下，还在打开的下一篇也作废 */
+  private stopAll(): void {
+    this.player.cancel()
+    if (this.narrator.active) this.narrator.stop()
+    else this.refreshUi()
   }
 
   /** 上一章、下一章：章是这篇笔记里最大的两级标题。最后一章再按「下一章」，在列表里就念下一篇 */
@@ -374,6 +386,7 @@ export default class HanXunAloud extends Plugin {
 
   onunload(): void {
     this.exporting?.abort()
+    this.player.cancel()
     for (const body of this.bodies()) {
       for (const f of INK_FORMS) body.removeClass(inkClass(f))
       body.removeClass('hanxun-aloud-no-cm-brush')
@@ -446,7 +459,7 @@ export default class HanXunAloud extends Plugin {
     if (!this.prefs.contextMenu || !(info instanceof MarkdownView)) return
     const selected = editor.somethingSelected()
     const item = (title: string, f: () => void) => menu.addItem((m) => m.setTitle(title).setIcon(ICON_ID).setSection('hanxun-aloud').onClick(f))
-    if (this.narrator.active) item(t('cmdStop'), () => this.narrator.stop())
+    if (this.narrator.active || this.player.pending) item(t('cmdStop'), () => this.stopAll())
     item(t(selected ? 'menuRead' : 'menuReadHere'), () => this.read(info, 'cursor'))
     if (selected) item(t('menuMp3Sel'), () => this.exportFrom(info, 'selection'))
     item(t('menuMp3Note'), () => this.exportFrom(info, 'note'))
@@ -582,7 +595,7 @@ export default class HanXunAloud extends Plugin {
     ms.metadata = new MediaMetadata({ title: this.session?.file?.basename ?? t('name'), artist: t('name') })
     ms.setActionHandler('play', () => this.narrator.resume())
     ms.setActionHandler('pause', () => this.narrator.pause())
-    ms.setActionHandler('stop', () => this.narrator.stop())
+    ms.setActionHandler('stop', () => this.stopAll())
     // 念列表时键盘上的上一首、下一首是上一篇、下一篇（像听歌），不然是上一句、下一句
     const listed = (this.session?.listAt ?? -1) >= 0
     ms.setActionHandler('previoustrack', () => (listed ? void this.stepList(-1) : this.narrator.jump(this.narrator.cur - 1)))
