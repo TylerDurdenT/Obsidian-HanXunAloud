@@ -25,6 +25,11 @@ export interface BarActions {
   ink(v: number): void
   /** 第 i 句念的字（进度条上停着时提示用） */
   textOf(i: number): string
+  /** 上一章、下一章（这篇里最大的两级标题），下一篇（朗读列表），打开朗读列表 */
+  prevChapter(): void
+  nextChapter(): void
+  nextNote(): void
+  openList(): void
 }
 
 export interface BarState {
@@ -37,6 +42,10 @@ export interface BarState {
   rate: number
   /** 这篇笔记的名字 */
   title: string
+  /** 这篇有没有章（标题）：没有就不摆上一章、下一章 */
+  chapters: boolean
+  /** 从朗读列表念的：第几篇（从 0 数）、一共几篇；不是从列表念的为 null */
+  list: { at: number; n: number } | null
 }
 
 const QUICK_RATES = [1, 1.25, 1.5, 2]
@@ -58,6 +67,9 @@ export class PlayBar {
   private readonly speed: HTMLButtonElement
   private readonly tag: HTMLElement
   private readonly ji: HTMLButtonElement
+  private readonly chapterBtns: HTMLButtonElement[]
+  private readonly nextNoteBtn: HTMLButtonElement
+  private readonly listBtn: HTMLButtonElement
   /** 进度条按句子分成一枚枚竹简（句子不多时），记着上次画的是几枚 */
   private slips: HTMLElement[] = []
   private hoverAt = -1
@@ -76,6 +88,8 @@ export class PlayBar {
       b.addEventListener('click', f)
       return b
     }
+    // 上一章在上一句外面、下一章在下一句外面：句子是小步，章是大步（没有标题的笔记不摆）
+    const prevChapter = button('hx-chapter hx-chapter-prev', 'chevrons-left', t('barPrevChapter'), () => act.prevChapter())
     button('hx-prev', 'skip-back', t('barPrev'), () => act.prev())
 
     this.seal = el.createEl('button', { cls: 'hanxun-aloud-seal' })
@@ -86,6 +100,8 @@ export class PlayBar {
     this.ink = this.seal.createDiv({ cls: 'hanxun-aloud-ink' })
 
     button('hx-next', 'skip-forward', t('barNext'), () => act.next())
+    const nextChapter = button('hx-chapter hx-chapter-next', 'chevrons-right', t('barNextChapter'), () => act.nextChapter())
+    this.chapterBtns = [prevChapter, nextChapter]
 
     // 「记」：一方描边的小印，点了盖一下（陶土色填满、缩一下、退回描边），同时一声很轻的埙音（汉埙阅读的「记」）
     this.ji = el.createEl('button', { cls: 'hanxun-aloud-ji', text: '记' })
@@ -115,6 +131,9 @@ export class PlayBar {
       e.stopPropagation()
       this.togglePanel()
     })
+    // 从列表念的时候才有「下一篇」；列表那颗一直在，点开右边栏的朗读列表
+    this.nextNoteBtn = button('hx-next-note', 'list-end', t('barNextNote'), () => act.nextNote())
+    this.listBtn = button('hx-list', 'list-music', t('barList'), () => act.openList())
     button('hx-locate', 'locate-fixed', t('barLocate'), () => act.locate())
     button('hx-mp3', 'file-audio', t('barMp3'), () => act.exportMp3())
     button('hx-stop', 'square', t('cmdStop'), () => act.stop())
@@ -144,6 +163,10 @@ export class PlayBar {
     this.seal.setAttribute('aria-label', `${t(s.paused ? 'barPlay' : 'barPause')} · ${s.title}`)
     this.tag.toggleClass('is-hidden', !s.system)
     this.speed.setText(rateLabel(s.rate))
+    for (const b of this.chapterBtns) b.toggleClass('is-hidden', !s.chapters)
+    this.nextNoteBtn.toggleClass('is-hidden', !s.list || s.list.at + 1 >= s.list.n)
+    this.listBtn.toggleClass('is-active', !!s.list)
+    this.listBtn.setAttribute('aria-label', s.list ? t('barListAt', s.list.at + 1, s.list.n) : t('barList'))
   }
 
   /** 盖一下「记」：陶土色填满、缩一下、退回描边 */

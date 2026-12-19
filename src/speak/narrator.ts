@@ -24,8 +24,8 @@ export interface Synth {
 export interface NarratorHooks {
   /** 开始念第 i 句（在 lines 里的下标） */
   onLine(i: number): void
-  /** 念完了，或者停了 */
-  onEnd(): void
+  /** 念完了（finished 为 true：念到了这一次的最后一句），或者停了 */
+  onEnd(finished?: boolean): void
   /** 出错停下了：Edge 连不上、系统也没有声音（synth），或者放不出来（play） */
   onError(kind: 'synth' | 'play', message: string): void
   onPause?(paused: boolean): void
@@ -144,14 +144,14 @@ export class Narrator {
     }
   }
 
-  stop(notify = true): void {
+  stop(notify = true, finished = false): void {
     const was = this.active
     this.run++
     this.cur = -1
     this.paused = false
     this.halt()
     this.made.clear()
-    if (was && notify) this.hooks.onEnd()
+    if (was && notify) this.hooks.onEnd(finished)
   }
 
   /** 这一刻墨线该有多高（0～1）。起伏设成 0 时一直是一半；没有字的时间（系统的声音、裁不了静音的）时按起伏那一档慢慢一起一伏 */
@@ -200,7 +200,7 @@ export class Narrator {
   private async play(i: number): Promise<void> {
     const run = this.run
     if (i >= this.stopAt) {
-      this.stop()
+      this.stop(true, true)
       return
     }
     this.cur = i

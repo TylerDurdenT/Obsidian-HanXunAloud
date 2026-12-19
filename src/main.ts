@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // 插件的入口：命令、右键菜单、侧边栏的印、播放条、状态栏、系统的媒体键，把笔记交给朗读稿、朗读稿交给 Narrator、
 // 念到哪句在编辑器（CodeMirror 的标记）或阅读视图（Custom Highlight）里标到哪句；存成 MP3 也从这里开始。
-import { addIcon, App, Editor, FileSystemAdapter, MarkdownFileInfo, MarkdownView, Menu, Modal, Notice, Plugin, Setting, TFile } from 'obsidian'
+import { addIcon, App, Editor, FileSystemAdapter, MarkdownFileInfo, MarkdownView, Menu, Modal, Notice, Plugin, Setting, TAbstractFile, TFile, TFolder, WorkspaceLeaf } from 'obsidian'
 import type { EditorView } from '@codemirror/view'
 import { EdgeTts } from './edge/edge'
 import { connectWs } from './edge/socket'
@@ -22,12 +22,17 @@ import { Narrator } from './speak/narrator'
 import { GLYPH_PATH, ICON_ID, ICON_SVG } from './ui/icon'
 import { PlayBar } from './ui/playbar'
 import { AloudSettingTab } from './ui/settings-tab'
+import { addNotes, chapterStarts, deletePath, moveItem, nextChapter, previousChapter, removeAt, renamePath } from './playlist/playlist'
+import { AddFolderModal, PLAYLIST_VIEW, playlistView } from './ui/playlist-view'
+import type { PlaylistHost } from './ui/playlist-view'
 
 /** 正在念的这一次：哪个视图里的哪篇笔记 */
 interface Session {
   mv: MarkdownView
   file: TFile | null
   cm: EditorView | null
+  /** 从朗读列表里念的第几篇；不是从列表念的为 -1 */
+  listAt: number
 }
 
 /** 一篇笔记里要念、要存的那几句 */
@@ -62,6 +67,11 @@ export default class HanXunAloud extends Plugin {
   private exporting: AbortController | null = null
   /** 这一次念的时候记过的句子（下标），同一句不记两回 */
   private readonly marked = new Set<number>()
+  /** 这篇笔记里每一章从哪开始（标题的位置），「上一章」「下一章」用 */
+  private chapters: number[] = []
+  /** 念朗读列表用的那个标签页：一篇念完下一篇还开在这里，不去换掉你正在写的那一页 */
+  private listLeaf: WorkspaceLeaf | null = null
+  private readonly listWatchers = new Set<() => void>()
 
   /** 装不上时别悄悄消失：弹一句话、在控制台里留下原因（2026-11-18 插件整个不见了，看不出是哪里抛的错） */
   async onload(): Promise<void> {
@@ -87,7 +97,7 @@ export default class HanXunAloud extends Plugin {
     })
     this.narrator = new Narrator(this.edge, () => this.prefs, {
       onLine: (i) => this.onLine(i),
-      onEnd: () => this.onEnd(),
+      onEnd: (finished) => this.onEnd(finished),
       onError: (kind, msg) => {
         new Notice(kind === 'synth' ? t('edgeDown', msg) : t('playFailed', msg), 8000)
         console.warn('[hanxun-aloud]', kind, msg)
@@ -109,6 +119,10 @@ export default class HanXunAloud extends Plugin {
       setRate: (r) => void this.setRate(r),
       mark: () => this.mark(),
       locate: () => this.locate(),
+      prevChapter: () => this.chapter(-1),
+      nextChapter: () => this.chapter(1),
+      nextNote: () => void this.stepList(1),
+      openList: () => void this.openList(),
       ink: (v) => this.ink(v),
       textOf: (i) => this.narrator.lines[i]?.text ?? '',
     }, (now) => this.narrator.level(now))
@@ -164,7 +178,199 @@ export default class HanXunAloud extends Plugin {
       this.fillMenu(menu, editor, info)
       noteImages.fillMenu(menu, editor, info)
     }))
+    this.setupPlaylist()
     this.addSettingTab(new AloudSettingTab(this.app, this))
+  }
+
+  /** 朗读列表：侧边栏那一页、命令、文件列表的右键菜单、库里改名删文件时跟着改（2026-12-19 作者要的） */
+  private setupPlaylist(): void {
+    const host: PlaylistHost = {
+      list: () => this.prefs.playlist,
+      playing: () => this.session?.listAt ?? -1,
+      playAt: (i) => void this.playList(i),
+      addActive: () => this.addActive(),
+      addFolder: (folder) => this.addFolder(folder),
+      remove: (i) => this.editList(() => {
+        if (this.session?.listAt === i) this.session.listAt = -1
+        else if (this.session && this.session.listAt > i) this.session.listAt--
+        removeAt(this.prefs.playlist, i)
+      }),
+      move: (from, to) => this.editList(() => {
+        // 正在念的那篇跟着挪：念着列表时 index 就是它，挪完再抄回去
+        const s = this.session
+        const list = this.prefs.playlist
+        if (s && s.listAt >= 0) list.index = s.listAt
+        moveItem(list, from, to)
+        if (s && s.listAt >= 0) s.listAt = list.index
+      }),
+      clear: () => this.editList(() => {
+        addNotes(this.prefs.playlist, [], 'replace')
+        if (this.session) this.session.listAt = -1
+      }),
+      onChange: (f) => {
+        this.listWatchers.add(f)
+        return () => this.listWatchers.delete(f)
+      },
+    }
+    this.registerView(PLAYLIST_VIEW, (leaf) => playlistView(leaf, host))
+    this.addCommand({ id: 'playlist-open', name: t('cmdListOpen'), callback: () => void this.openList() })
+    this.addCommand({ id: 'playlist-add-note', name: t('listAddNote'), callback: () => this.addActive() })
+    this.addCommand({ id: 'playlist-add-folder', name: t('listAddFolder'), callback: () => this.addFolder() })
+    this.addCommand({ id: 'next-note', name: t('barNextNote'), checkCallback: (c) => this.whenList(c, () => void this.stepList(1)) })
+    this.addCommand({ id: 'previous-note', name: t('barPrevNote'), checkCallback: (c) => this.whenList(c, () => void this.stepList(-1)) })
+    this.addCommand({ id: 'next-chapter', name: t('barNextChapter'), checkCallback: (c) => this.whenReading(c, () => this.chapter(1)) })
+    this.addCommand({ id: 'previous-chapter', name: t('barPrevChapter'), checkCallback: (c) => this.whenReading(c, () => this.chapter(-1)) })
+    this.registerEvent(this.app.workspace.on('file-menu', (menu, file) => this.fileMenu(menu, [file])))
+    this.registerEvent(this.app.workspace.on('files-menu', (menu, files) => this.fileMenu(menu, files)))
+    this.registerEvent(this.app.vault.on('rename', (file, old) => {
+      if (renamePath(this.prefs.playlist, old, file.path)) this.listChanged()
+    }))
+    this.registerEvent(this.app.vault.on('delete', (file) => {
+      const s = this.session
+      const playing = s && s.listAt >= 0 ? this.prefs.playlist.items[s.listAt] : null
+      if (!deletePath(this.prefs.playlist, file.path)) return
+      if (s && s.listAt >= 0) s.listAt = playing ? this.prefs.playlist.items.indexOf(playing) : -1
+      this.listChanged()
+    }))
+  }
+
+  private editList(f: () => void): void {
+    f()
+    this.listChanged()
+  }
+
+  /** 列表变了：存下来，侧边栏那一页重画，播放条上「下一篇」该不该亮跟着变 */
+  private listChanged(): void {
+    void this.saveSettings()
+    for (const f of this.listWatchers) f()
+    this.refreshUi()
+  }
+
+  private whenList(checking: boolean, f: () => void): boolean {
+    if (this.prefs.playlist.items.length === 0) return false
+    if (!checking) f()
+    return true
+  }
+
+  /** 文件列表上右键：一篇或几篇笔记「加入朗读列表」，文件夹「把文件夹加入朗读列表…」 */
+  private fileMenu(menu: Menu, files: TAbstractFile[]): void {
+    const notes = files.filter((f): f is TFile => f instanceof TFile && f.extension === 'md')
+    const item = (title: string, f: () => void) => menu.addItem((m) => m.setTitle(title).setIcon(ICON_ID).setSection('hanxun-aloud').onClick(f))
+    if (files.length === 1 && files[0] instanceof TFolder) {
+      const folder = files[0]
+      item(t('menuListFolder'), () => this.addFolder(folder))
+    } else if (notes.length > 0) {
+      item(t('menuListAdd'), () => this.addPaths(notes.map((n) => n.path)))
+    }
+  }
+
+  private addPaths(paths: string[]): void {
+    const n = addNotes(this.prefs.playlist, paths, 'append')
+    new Notice(t('listAdded', n))
+    this.listChanged()
+  }
+
+  private addActive(): void {
+    const file = this.app.workspace.getActiveFile()
+    if (file?.extension !== 'md') {
+      new Notice(t('noNote'))
+      return
+    }
+    this.addPaths([file.path])
+  }
+
+  private addFolder(folder?: TFolder): void {
+    const start = folder?.path ?? this.app.workspace.getActiveFile()?.parent?.path ?? ''
+    new AddFolderModal(this.app, this.prefs.playlist, start === '/' ? '' : start, (paths, mode) => {
+      if (paths.length === 0) {
+        new Notice(t('listFolderEmpty'))
+        return
+      }
+      if (mode === 'replace') {
+        addNotes(this.prefs.playlist, paths, 'replace')
+        if (this.session) this.session.listAt = -1
+        this.listChanged()
+        void this.playList(0)
+      } else {
+        this.addPaths(paths)
+      }
+    }).open()
+  }
+
+  /** 右边栏打开朗读列表那一页（已经开着就亮出来） */
+  private async openList(): Promise<void> {
+    const ws = this.app.workspace
+    let leaf: WorkspaceLeaf | null = ws.getLeavesOfType(PLAYLIST_VIEW)[0] ?? null
+    if (!leaf) {
+      leaf = ws.getRightLeaf(false)
+      await leaf?.setViewState({ type: PLAYLIST_VIEW, active: true })
+    }
+    if (leaf) await ws.revealLeaf(leaf)
+  }
+
+  /**
+   * 从列表的第 i 篇念起。找不到的笔记（删了、挪走了没跟上）跳过。笔记已经开着就在那一页念，
+   * 不然开在念列表用的那个标签页里（第一次新开一个），不换掉你正在写的那一页（念的时候不打扰，作者 2026-11-17）
+   */
+  private async playList(i: number, auto = false): Promise<void> {
+    const list = this.prefs.playlist
+    for (; i < list.items.length; i++) {
+      const file = this.app.vault.getFileByPath(list.items[i])
+      if (!file || file.extension !== 'md') continue
+      const mv = await this.openForList(file, !auto)
+      if (!mv) return
+      list.index = i
+      this.read(mv, 'top', i)
+      this.listChanged()
+      return
+    }
+    if (auto) new Notice(t('listDone'))
+    this.listChanged()
+  }
+
+  private async openForList(file: TFile, focus: boolean): Promise<MarkdownView | null> {
+    const ws = this.app.workspace
+    let leaf: WorkspaceLeaf | null = null
+    let reuse: WorkspaceLeaf | null = null
+    ws.iterateAllLeaves((l) => {
+      if (!leaf && l.view instanceof MarkdownView && l.view.file === file) leaf = l
+      if (l === this.listLeaf && l.view instanceof MarkdownView) reuse = l
+    })
+    if (!leaf) leaf = reuse
+    if (!leaf) leaf = ws.getLeaf('tab')
+    const target: WorkspaceLeaf = leaf
+    if (!(target.view instanceof MarkdownView) || target.view.file !== file) await target.openFile(file, { active: focus })
+    await target.loadIfDeferred?.()
+    if (focus) ws.setActiveLeaf(target, { focus: false })
+    this.listLeaf = target
+    return target.view instanceof MarkdownView ? target.view : null
+  }
+
+  /** 列表里的上一篇、下一篇。没在念列表时，从列表上次念到的那篇往前、往后数 */
+  private async stepList(d: 1 | -1): Promise<void> {
+    const list = this.prefs.playlist
+    const at = this.session?.listAt ?? -1
+    const from = at >= 0 ? at : list.index
+    const to = from + d
+    if (to < 0 || to >= list.items.length) {
+      new Notice(t(d > 0 ? 'listDone' : 'listFirst'))
+      return
+    }
+    await this.playList(to)
+  }
+
+  /** 上一章、下一章：章是这篇笔记里最大的两级标题。最后一章再按「下一章」，在列表里就念下一篇 */
+  private chapter(d: 1 | -1): void {
+    const n = this.narrator
+    if (!n.active) return
+    if (d < 0) {
+      n.jump(previousChapter(n.lines, this.chapters, n.cur))
+      return
+    }
+    const to = nextChapter(n.lines, this.chapters, n.cur)
+    if (to !== null && to < n.stopAt) n.jump(to)
+    else if ((this.session?.listAt ?? -1) >= 0) void this.stepList(1)
+    else new Notice(t('noNextChapter'))
   }
 
   onunload(): void {
@@ -283,7 +489,7 @@ export default class HanXunAloud extends Plugin {
     this.read(mv, where)
   }
 
-  private read(mv: MarkdownView, where: 'top' | 'cursor'): void {
+  private read(mv: MarkdownView, where: 'top' | 'cursor', listAt = -1): void {
     const picked = this.pick(mv, where)
     if (!picked) {
       new Notice(t('nothing'))
@@ -292,7 +498,8 @@ export default class HanXunAloud extends Plugin {
     this.endSession()
     // Obsidian 的编辑器底下是 CodeMirror 6，公开的类型里没写，各家插件都这样取
     const cm = (mv.editor as unknown as { cm?: EditorView }).cm ?? null
-    this.session = { mv, file: mv.file, cm }
+    this.session = { mv, file: mv.file, cm, listAt }
+    this.chapters = chapterStarts(mv.editor.getValue())
     if (cm) beginTracking(cm)
     this.marked.clear()
     this.bar.mount(mv.contentEl)
@@ -318,9 +525,13 @@ export default class HanXunAloud extends Plugin {
     }
   }
 
-  private onEnd(): void {
+  /** 念完了、停了、出错了。从列表念的、而且是自己念完的（不是按了停），接着念下一篇 */
+  private onEnd(finished = false): void {
+    const at = this.session?.listAt ?? -1
     this.endSession()
     this.refreshUi()
+    for (const f of this.listWatchers) f()
+    if (finished && at >= 0) void this.playList(at + 1, true)
   }
 
   private endSession(): void {
@@ -349,7 +560,12 @@ export default class HanXunAloud extends Plugin {
     this.ribbon?.setAttribute('aria-label', t(n.active ? 'ribbonStop' : 'ribbonRead'))
     this.ribbon?.toggleClass('is-active', n.active)
     if (n.active) {
-      this.bar.update({ cur: n.cur, first: n.first, end: n.stopAt, paused: n.paused, system: n.system, rate: this.prefs.rate, title: this.session?.file?.basename ?? '' })
+      const at = this.session?.listAt ?? -1
+      const items = this.prefs.playlist.items.length
+      this.bar.update({
+        cur: n.cur, first: n.first, end: n.stopAt, paused: n.paused, system: n.system, rate: this.prefs.rate, title: this.session?.file?.basename ?? '',
+        chapters: this.chapters.length > 0, list: at >= 0 ? { at, n: items } : null,
+      })
       if ('mediaSession' in navigator) navigator.mediaSession.playbackState = n.paused ? 'paused' : 'playing'
     }
   }
@@ -362,8 +578,10 @@ export default class HanXunAloud extends Plugin {
     ms.setActionHandler('play', () => this.narrator.resume())
     ms.setActionHandler('pause', () => this.narrator.pause())
     ms.setActionHandler('stop', () => this.narrator.stop())
-    ms.setActionHandler('previoustrack', () => this.narrator.jump(this.narrator.cur - 1))
-    ms.setActionHandler('nexttrack', () => this.narrator.jump(this.narrator.cur + 1))
+    // 念列表时键盘上的上一首、下一首是上一篇、下一篇（像听歌），不然是上一句、下一句
+    const listed = (this.session?.listAt ?? -1) >= 0
+    ms.setActionHandler('previoustrack', () => (listed ? void this.stepList(-1) : this.narrator.jump(this.narrator.cur - 1)))
+    ms.setActionHandler('nexttrack', () => (listed ? void this.stepList(1) : this.narrator.jump(this.narrator.cur + 1)))
   }
 
   private clearMedia(): void {

@@ -5,6 +5,8 @@ import { INK_FORMS, InkForm } from './ink'
 import { DEFAULT_IMAGE_OPTIONS, readImageOptions } from './images/preferences'
 import type { ImageOptions } from './images/preferences'
 import { DEFAULT_IMAGE_FOLDER } from './images/storage'
+import { DEFAULT_PLAYLIST, readPlaylist } from './playlist/playlist'
+import type { Playlist } from './playlist/playlist'
 import { DEFAULT_RATE, RATE_MAX, RATE_MIN, VOICE_LANGS } from '../vendor/hanxunreader/shared/tts/Voices'
 
 export interface Settings {
@@ -29,6 +31,8 @@ export interface Settings {
   imageFolder: string
   imagesToJpeg: boolean
   imageOptions: ImageOptions
+  /** 朗读列表：排好的一串笔记、念到第几篇、加文件夹时的排法（2026-12-19 加） */
+  playlist: Playlist
 }
 
 const firstVoice = (lang: string): string => VOICE_LANGS.find((l) => l.lang === lang)?.options[0]?.voice ?? ''
@@ -47,6 +51,7 @@ export const DEFAULTS: Settings = {
   imageFolder: DEFAULT_IMAGE_FOLDER,
   imagesToJpeg: false,
   imageOptions: { ...DEFAULT_IMAGE_OPTIONS },
+  playlist: { ...DEFAULT_PLAYLIST, items: [] },
 }
 
 /** data.json 读回来：坏的、缺的、出了范围的都换成默认值，多出来的字段原样留着（以后的版本写的） */
@@ -72,6 +77,7 @@ export function readSettings(raw: unknown): Settings {
     imageFolder: typeof r['imageFolder'] === 'string' && r['imageFolder'].trim() ? r['imageFolder'] : DEFAULT_IMAGE_FOLDER,
     imagesToJpeg: r['imagesToJpeg'] === true,
     imageOptions: options,
+    playlist: readPlaylist(r['playlist']),
   }
 }
 

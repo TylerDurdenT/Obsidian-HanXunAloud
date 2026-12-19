@@ -239,6 +239,25 @@ body {
   padding: 0;
 }
 
+/* 上一章、下一章比上一句、下一句淡一点、窄一点：句子是常按的小步，章是偶尔的大步 */
+.hanxun-aloud-bar .hx-chapter {
+  width: 22px;
+  color: var(--text-faint);
+}
+
+.hanxun-aloud-bar .hx-chapter:hover {
+  color: var(--text-normal);
+}
+
+.hanxun-aloud-bar .hanxun-aloud-btn.is-hidden {
+  display: none;
+}
+
+/* 从列表念的时候，列表那颗按钮亮成陶土色 */
+.hanxun-aloud-bar .hx-list.is-active {
+  color: var(--hanxun-aloud-clay);
+}
+
 /* 中间那方印：念着是盖下去的实印，暂停时退成描边 */
 .hanxun-aloud-seal {
   position: relative;
@@ -417,7 +436,8 @@ body {
 /* 窗口窄的时候收起进度条和存 MP3 */
 @media (max-width: 560px) {
   .hanxun-aloud-progress .hx-track,
-  .hanxun-aloud-bar .hx-mp3 {
+  .hanxun-aloud-bar .hx-mp3,
+  .hanxun-aloud-bar .hx-chapter {
     display: none;
   }
 }
@@ -440,4 +460,98 @@ body {
   padding: var(--size-4-2);
   background: var(--background-secondary);
   border-radius: var(--radius-s);
+}
+
+/* 朗读列表（右边栏）：一行一篇，正在念的那篇前面一方小小的陶土色印 */
+.hanxun-aloud-list .hx-list-tools {
+  display: flex;
+  gap: var(--size-4-1);
+  padding-bottom: var(--size-4-2);
+  border-bottom: 1px solid var(--background-modifier-border);
+  margin-bottom: var(--size-4-2);
+}
+
+.hanxun-aloud-list .hx-list-empty {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  padding: var(--size-4-2);
+}
+
+.hanxun-aloud-list .hx-list-items {
+  margin: 0;
+  padding-left: 1.6em;
+}
+
+.hanxun-aloud-list .hx-list-item {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 0;
+  border-radius: var(--radius-s);
+}
+
+.hanxun-aloud-list .hx-list-item::marker {
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.hanxun-aloud-list .hx-list-item.is-drop {
+  box-shadow: inset 0 2px 0 var(--interactive-accent);
+}
+
+.hanxun-aloud-list .hx-list-name {
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+  padding: 2px 4px;
+  border-radius: var(--radius-s);
+}
+
+.hanxun-aloud-list .hx-list-name:hover {
+  background: var(--background-modifier-hover);
+}
+
+.hanxun-aloud-list .hx-list-title,
+.hanxun-aloud-list .hx-list-folder {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hanxun-aloud-list .hx-list-folder {
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+}
+
+.hanxun-aloud-list .is-now .hx-list-title {
+  color: var(--hanxun-aloud-clay);
+  font-weight: var(--font-semibold);
+}
+
+.hanxun-aloud-list .is-now .hx-list-title::before {
+  content: '';
+  display: inline-block;
+  width: 0.55em;
+  height: 0.55em;
+  margin-right: 0.4em;
+  border-radius: 2px;
+  background: var(--hanxun-aloud-clay);
+  vertical-align: 0.08em;
+}
+
+.hanxun-aloud-list .is-last .hx-list-title {
+  color: var(--text-normal);
+  font-weight: var(--font-semibold);
+}
+
+.hanxun-aloud-list .hx-list-act {
+  opacity: 0;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+}
+
+.hanxun-aloud-list .hx-list-item:hover .hx-list-act,
+.hanxun-aloud-list .hx-list-act:focus-visible {
+  opacity: 1;
 }

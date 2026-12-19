@@ -32,7 +32,7 @@ const page = await browser.newPage({ viewport: { width: 760, height: 340 }, devi
 const shots = [
   ['light', false, 'zh', ''], ['dark', true, 'zh', ''], ['paused', false, 'zh', 'paused=1'],
   ['speed-panel', false, 'zh', 'panel=1'], ['system-voice', true, 'zh', 'system=1'], ['english', false, 'en', ''],
-  ['stamp', false, 'zh', 'stamp=1'], ['ink-line', false, 'zh', 'ink=line'], ['ink-wave', false, 'zh', 'ink=wave'],
+  ['stamp', false, 'zh', 'stamp=1'], ['ink-line', false, 'zh', 'ink=line'], ['ink-wave', false, 'zh', 'ink=wave'], ['playlist', false, 'zh', 'list=1'], ['playlist-dark', true, 'zh', 'list=1'],
 ]
 for (const [name, dark, lang, query] of shots) {
   writeFileSync('build/shots/index.html', html(dark, lang))

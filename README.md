@@ -13,6 +13,7 @@ Read your Obsidian notes aloud with Microsoft Edge's free neural voices. The sen
 - **Follows the sentence** in editing, Live Preview and Reading view with a brush stroke under it (a heavier start, a dry-brush tail), over a faint terracotta wash. Prefer a thin line, a wave, or just the wash? Pick it in settings, along with how much the stroke breathes with the voice (gently by default). You can keep reading or writing elsewhere in the note while it reads: it never scrolls on its own, and the bar's locate button jumps to the sentence being read when you want it.
 - **Mark what you hear**: tap the “记” seal on the bar (or run the command) and the sentence you just heard, plus the one before it, becomes an Obsidian `==highlight==`, with a soft xun chime.
 - **Save as MP3**: the selection or the whole note becomes one MP3 in the note's attachment folder, or a folder you set (`./audio` puts it next to the note), and you can insert it into the note, open it, or show it in its folder with one click. Long notes are synthesized in parts of about 1,200 characters, failed parts are retried, and you're asked first if it's over 20,000 characters.
+- **A reading queue**, like a music playlist. Right-click a folder in the file explorer and choose “Add folder to reading queue…” to queue every note in it, ordered by created time, modified time or file name (oldest or newest first, with or without subfolders), or right-click notes to add them. When a note ends, the next one opens in its own tab and is read from the top, so the note you're writing stays put. The queue lives in the right sidebar (the list button on the bar opens it): click a note to play from it, drag to reorder, remove what you don't want. The bar gets previous/next section buttons (the note's top two heading levels) and a next-note button; at the last section, “next section” moves on to the next note. While you play the queue, your keyboard's previous/next track keys skip notes.
 - **Save images next to the note** (optional, off by default). Turn on “Enable media localization” under **Image, audio and video attachments** first; until then the plugin leaves pastes, drops and the context menu alone. Then turn on “Save pasted and dropped images” to store pasted and dropped image files in `_localimage/${notename}` beside each Markdown note. In **Image, audio and video attachments**, choose a location relative to the note, a vault folder, or the Obsidian default. Set the filename template, duplicate handling, link format, and excluded folders there. PNG compression has independent switches for pasted/dropped and localized images, with JPEG or WebP and adjustable quality. Use the editor context menu to localize the image at the cursor, images in a selection, or the whole note. Localization downloads web images, saves embedded data images and copies existing vault images, updating the links in that note. The originals remain available to other notes.
 - **Audio and video** are opt-in separately. Pasted files, dropped files and embedded direct links such as `![clip](https://example.org/clip.mp4)` share the same storage rules. Enable pasted web media localization for automatic downloads. **Keep original image URLs** adds a hidden HTML comment after the local image. Copy Markdown source to include the URL.
 - **Keeps going if Edge drops**: it switches to your system's voice, tells you, retries Edge every ten sentences, and switches back when Edge answers.
@@ -38,7 +39,7 @@ This is the same unofficial service the Edge browser uses. Microsoft doesn't off
 
 In Obsidian, open **Settings → Community plugins → Browse**, search for **HanXun Aloud** (or **Edge TTS**), install and enable it.
 
-Before it appears there, or to try a pre-release, use [BRAT](https://github.com/TfTHacker/obsidian42-brat) with `TylerDurdenT/HanXunAloud`, or copy `main.js`, `manifest.json` and `styles.css` from a [release](https://github.com/TylerDurdenT/HanXunAloud/releases) into `<vault>/.obsidian/plugins/hanxun-aloud/`.
+Before it appears there, or to try a pre-release, use [BRAT](https://github.com/TfTHacker/obsidian42-brat) with `TylerDurdenT/Obsidian-HanXunAloud`, or copy `main.js`, `manifest.json` and `styles.css` from a [release](https://github.com/TylerDurdenT/Obsidian-HanXunAloud/releases) into `<vault>/.obsidian/plugins/hanxun-aloud/`.
 
 ## The family
 
@@ -59,6 +60,7 @@ License: AGPL-3.0-or-later.
 - **跟着句子走**：编辑模式、实时预览、阅读视图里，正在念的那句底下一笔毛笔（起笔稍重、后段飞白），底下一层很淡的陶土色，滚到看得见的地方。想要细线、水波或者只留底色，设置里换；墨线跟着声音起伏多少也能调，默认很缓。念着的时候照样能在别处看、在别处写：它不会自己把笔记滚走，想看念到哪，点播放条上的「定位」。
 - **听到就记**：点播放条上的「记」（或者用命令），刚听到的这句连同前一句标成 Obsidian 的 `==高亮==`，响一声很轻的埙音。
 - **存成 MP3**：选中的字或整篇存成一个 MP3，放进这篇笔记的附件文件夹，或者设置里填的文件夹（`./听书` 放在笔记旁边），存好了点一下就能插入到笔记、打开听，或者在文件夹里找到它。长的按每段约 1200 字合成、失败的段自动重试，两万字以上先问一句。
+- **朗读列表**，像听歌的播放列表。在文件列表里右键一个文件夹，选「把文件夹加入朗读列表…」，里面的笔记按创建时间、修改时间或文件名排好（从早到晚或从晚到早，含不含子文件夹自己选）一起加进来；右键笔记也能加。一篇念完，下一篇在它自己的标签页里打开、从头念，不换掉你正在写的那一页。列表在右边栏（播放条上那颗列表按钮点开）：点一篇从它念起，拖着改顺序，不要的移出去。播放条上多了上一章、下一章（这篇最大的两级标题）和下一篇；念到最后一章再按下一章，就接着念列表里的下一篇。念列表时，键盘上的上一首、下一首是上一篇、下一篇。
 - **图片存到笔记旁**（可选，默认关）。先在「图片与音视频附件」里打开「启用媒体本地化」，没打开时插件不碰粘贴、拖入和右键菜单。再打开「接管粘贴和拖入的图片」，粘贴或拖入的图片文件会直接存进 Markdown 笔记旁的 `_localimage/${notename}`。在「图片与音视频附件」里可以选相对笔记、相对库根或跟随 Obsidian 附件设置，还可设命名模板、同图复用、链接格式和排除目录。压缩可以分别针对粘贴拖入和本地化的 PNG，格式可选 JPEG 或 WebP，质量也可调。编辑器右键可以本地化某一张图片、所选范围或整篇笔记。这个操作会下载网页图片、另存内嵌图片，或把库内图片复制过来并更新本篇链接。其他笔记仍可引用原图。
 - **本地化音频、视频**分别默认关闭。开启后，粘贴、拖入的文件和笔记里嵌入的直链（如 `![片段](https://example.org/clip.mp4)`）共用上述存储规则。想自动下载粘贴的嵌入内容，再打开「粘贴网页时本地化媒体」。打开「保留网络图片原链接」后，原网址会写进本地图片后的 HTML 注释。复制 Markdown 源码就能带上网址。
 - **Edge 断了也不停**：换成系统的声音接着念、告诉你一声，每十句试一次 Edge，通了换回来。
@@ -84,7 +86,7 @@ Edge 的朗读接口只回应自称是 Edge 浏览器朗读扩展的连接。Obs
 
 在 Obsidian 里打开 **设置 → 第三方插件 → 浏览**，搜 **HanXun Aloud**（或者 **Edge TTS**），安装、启用。
 
-还没出现在那里，或者想试还没正式发的版本，可以用 [BRAT](https://github.com/TfTHacker/obsidian42-brat) 添加 `TylerDurdenT/HanXunAloud`，或者从[发行版](https://github.com/TylerDurdenT/HanXunAloud/releases)下载 `main.js`、`manifest.json`、`styles.css` 放进 `<库>/.obsidian/plugins/hanxun-aloud/`。
+还没出现在那里，或者想试还没正式发的版本，可以用 [BRAT](https://github.com/TfTHacker/obsidian42-brat) 添加 `TylerDurdenT/Obsidian-HanXunAloud`，或者从[发行版](https://github.com/TylerDurdenT/Obsidian-HanXunAloud/releases)下载 `main.js`、`manifest.json`、`styles.css` 放进 `<库>/.obsidian/plugins/hanxun-aloud/`。
 
 ## 家族
 

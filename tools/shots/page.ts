@@ -12,11 +12,13 @@ setInkForm(document.body, form)
 setInkLevel(document.body, 0.55)
 const bar = new PlayBar({
   toggle() {}, prev() {}, next() {}, jump() {}, stop() {}, exportMp3() {}, setRate() {}, mark() {}, locate() {},
+  prevChapter() {}, nextChapter() {}, nextNote() {}, openList() {},
   ink: (v: number) => setInkLevel(document.querySelector<HTMLElement>('.view-content')!, v),
   textOf: () => '念到的那一句用一道毛笔托着',
 }, () => 0.8)
 bar.mount(host)
-bar.update({ cur: 6, first: 0, end: 18, paused, system: q.get('system') === '1', rate: 1.15, title: '示例笔记' })
+const listed = q.get('list') === '1'
+bar.update({ cur: 6, first: 0, end: 18, paused, system: q.get('system') === '1', rate: 1.15, title: '示例笔记', chapters: listed, list: listed ? { at: 1, n: 5 } : null })
 if (q.get('panel') === '1') (document.querySelector('.hanxun-aloud-speed') as HTMLElement).click()
 if (q.get('stamp') === '1') document.querySelector('.hanxun-aloud-ji')!.classList.add('is-stamping', 'hx-freeze')
 

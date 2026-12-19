@@ -17,7 +17,8 @@ if (!existsSync(chrome)) {
 const { chromium } = await import('playwright-core')
 mkdirSync('build/smoke', { recursive: true })
 writeFileSync('build/smoke/index.html', '<!doctype html><meta charset="utf-8"><div class="side-dock-ribbon"></div><div class="status-bar"></div><pre id="out"></pre><script src="page.js"></script>')
-const want = ['read', 'read-note', 'pause', 'stop', 'previous', 'next', 'locate', 'mark', 'export-mp3', 'localize-images']
+const want = ['read', 'read-note', 'pause', 'stop', 'previous', 'next', 'locate', 'mark', 'export-mp3', 'localize-images',
+  'playlist-open', 'playlist-add-note', 'playlist-add-folder', 'next-note', 'previous-note', 'next-chapter', 'previous-chapter']
 // 两遍：现在的 Obsidian；老一点的（CodeMirror 没有 layer，Obsidian 没有 getLanguage、AbstractInputSuggest），也要装得上
 const runs = [
   ['现在的 Obsidian', { obsidian: './tools/smoke/obsidian-fake.ts' }],

@@ -20,11 +20,12 @@ test('插件 id：Obsidian 按它找插件目录、存设置，用户的快捷�
 
 test('命令的 id：用户绑的快捷键记在它上面', () => {
   const ids = [...read('src/main.ts').matchAll(/addCommand\(\{ id: '([^']+)'/g)].map((m) => m[1])
-  assert.deepEqual(ids, ['read', 'read-note', 'pause', 'stop', 'previous', 'next', 'locate', 'mark', 'export-mp3', 'localize-images'])
+  assert.deepEqual(ids, ['read', 'read-note', 'pause', 'stop', 'previous', 'next', 'locate', 'mark', 'export-mp3', 'localize-images',
+    'playlist-open', 'playlist-add-note', 'playlist-add-folder', 'next-note', 'previous-note', 'next-chapter', 'previous-chapter'])
 })
 
 test('data.json 的字段名', () => {
-  assert.deepEqual(Object.keys(DEFAULTS), ['rate', 'voiceZh', 'voiceEn', 'edgeRoute', 'contextMenu', 'mp3Folder', 'inkForm', 'inkPace', 'imageTools', 'imagesEnabled', 'imageFolder', 'imagesToJpeg', 'imageOptions'])
+  assert.deepEqual(Object.keys(DEFAULTS), ['rate', 'voiceZh', 'voiceEn', 'edgeRoute', 'contextMenu', 'mp3Folder', 'inkForm', 'inkPace', 'imageTools', 'imagesEnabled', 'imageFolder', 'imagesToJpeg', 'imageOptions', 'playlist'])
 })
 
 test('连法表的顺序：edgeRoute 存的是下标，只能往后加', () => {

@@ -5,7 +5,7 @@
 import esbuild from 'esbuild'
 
 const mode = process.argv[2] ?? 'dev'
-const banner = '/* 汉埙朗读 HanXun Aloud · AGPL-3.0-or-later · 源码 https://github.com/TylerDurdenT/HanXunAloud */'
+const banner = '/* 汉埙朗读 HanXun Aloud · AGPL-3.0-or-later · 源码 https://github.com/TylerDurdenT/Obsidian-HanXunAloud */'
 
 const LOAD_GUARD = `} catch (e) {
   console.error('[hanxun-aloud] 加载失败 / failed to load', e)

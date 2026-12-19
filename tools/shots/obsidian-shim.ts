@@ -56,6 +56,10 @@ const ICONS: Record<string, string> = {
   'file-audio': '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M10 17v-5l4 2"/>',
   'locate-fixed': '<line x1="2" x2="5" y1="12" y2="12"/><line x1="19" x2="22" y1="12" y2="12"/><line x1="12" x2="12" y1="2" y2="5"/><line x1="12" x2="12" y1="19" y2="22"/><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3"/>',
   square: '<rect x="5" y="5" width="14" height="14" rx="2"/>',
+  'chevrons-left': '<path d="m11 17-5-5 5-5"/><path d="m18 17-5-5 5-5"/>',
+  'chevrons-right': '<path d="m6 17 5-5-5-5"/><path d="m13 17 5-5-5-5"/>',
+  'list-end': '<path d="M16 12H3"/><path d="M16 6H3"/><path d="M10 18H3"/><path d="M21 6v10a2 2 0 0 1-2 2h-5"/><path d="m16 16-2 2 2 2"/>',
+  'list-music': '<path d="M21 15V6"/><path d="M18.5 18a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z"/><path d="M12 12H3"/><path d="M16 6H3"/><path d="M12 18H3"/>',
 }
 export function setIcon(el: HTMLElement, name: string): void {
   el.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[name] ?? ''}</svg>`
@@ -63,3 +67,5 @@ export function setIcon(el: HTMLElement, name: string): void {
 export function getLanguage(): string {
   return (globalThis as Record<string, unknown>)['__lang'] as string ?? 'zh'
 }
+/** i18n.ts 在没有 getLanguage 的老 Obsidian 上退回 moment.locale()，这里也给一个，不然截图页编不起来 */
+export const moment = { locale: () => getLanguage() }

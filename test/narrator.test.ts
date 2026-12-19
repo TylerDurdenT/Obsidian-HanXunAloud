@@ -132,3 +132,20 @@ test('合成尚未返回时暂停再继续，不跳过当前句', async () => {
   n.stop()
   assert.deepEqual(seen, [0])
 })
+
+test('自己念完了 onEnd 报 finished，按了停不报：朗读列表只在念完时接下一篇', async () => {
+  const tts = { synth: async () => ({ audio: new Uint8Array(1), words: [] }) }
+  const ends: boolean[] = []
+  const n = new Narrator(tts, () => ({ ...DEFAULTS, rate: 1 }), { onLine: () => {}, onEnd: (f) => ends.push(f === true), onError: () => assert.fail() })
+  const lines = noteScript('一。二。')
+  n.start(lines, 0)
+  await tick()
+  n.stop()
+  n.start(lines, 0)
+  for (let i = 0; i < lines.length; i++) {
+    await tick()
+    FakeAudio.last.finish()
+    await new Promise((r) => setTimeout(r, 250))
+  }
+  assert.deepEqual(ends, [false, true])
+})

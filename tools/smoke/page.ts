@@ -3,7 +3,7 @@
 // 抛了错就把错写到页面上，tools/smoke/smoke.mjs 读回去。CodeMirror 打进这个包里（Obsidian 里是它自己带的那份）
 import { EditorState } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
-import { Notice } from './obsidian-fake'
+import { Notice, TFile } from './obsidian-fake'
 import type { EditorPosition } from 'obsidian'
 import Plugin from '../../src/main'
 import { ICON_ID, ICON_SVG } from '../../src/ui/icon'
@@ -323,6 +323,21 @@ async function run(): Promise<void> {
     },
   }
   if (pickNote.pick(selection, 'cursor')) throw new Error('选择代码块时错误地选中了整篇笔记')
+  // 朗读列表：右边栏那一页注册了；文件列表里右键一篇笔记「加入朗读列表」，记进 data.json（2026-12-19）
+  if (!(plugin as unknown as { views: string[] }).views.includes('hanxun-aloud-playlist')) throw new Error('朗读列表那一页没注册')
+  const noteFile = Object.assign(new TFile(), { path: '作者/第一篇.md', extension: 'md' })
+  const listMenu = new Map<string, () => void>()
+  const fileMenu = { addItem: (build: (item: unknown) => void) => {
+    let title = ''
+    const item = { setTitle: (v: string) => { title = v; return item }, setIcon: () => item, setSection: () => item,
+      onClick: (f: () => void) => { listMenu.set(title, f); return item } }
+    build(item)
+    return fileMenu
+  } }
+  ;(hooks.get('file-menu') as unknown as (menu: unknown, file: unknown) => void)(fileMenu, noteFile)
+  listMenu.get('加入朗读列表')?.()
+  const listed = (plugin.data as { playlist?: { items: string[] } }).playlist?.items ?? []
+  if (listed[0] !== '作者/第一篇.md') throw new Error('右键「加入朗读列表」没把笔记记进列表')
   settings.remove()
   view.destroy()
   plugin.onunload()

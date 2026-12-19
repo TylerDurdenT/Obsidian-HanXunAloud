@@ -31,7 +31,7 @@ export function requestUrl({ url }: { url: string }): Promise<{ status: number; 
 }
 
 export const apiVersion = '1.8.7'
-export const moment = { locale: () => 'zh-cn' }
+// moment 用截图那份（跟着 getLanguage）
 export class Notice {
   static all: string[] = []
   constructor(msg: string | DocumentFragment) {
@@ -49,6 +49,9 @@ export class FileSystemAdapter {}
 export class TFile {}
 export class Menu {}
 export class Modal {}
+export class ItemView {}
+export class TFolder {}
+export class TAbstractFile {}
 export class Setting {
   readonly settingEl: HTMLElement
   private readonly label: HTMLElement
@@ -186,4 +189,8 @@ export class Plugin extends Component {
     this.extensions.push(e)
   }
   addSettingTab(): void {}
+  views: string[] = []
+  registerView(type: string): void {
+    this.views.push(type)
+  }
 }
