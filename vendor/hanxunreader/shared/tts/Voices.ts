@@ -30,7 +30,7 @@ function o(voice: string, label: string): VoiceOption {
 /** 设置页能选的语言和音色，每种语言第一个是默认的 */
 export const VOICE_LANGS: VoiceLang[] = [
   {
-    lang: 'zh', name: 'lang_name_zh', sample: '你好，这是汉埙阅读的朗读试听。', options: [
+    lang: 'zh', name: 'lang_name_zh', sample: '你好，这是汉埙的朗读试听。', options: [
     o('zh-CN-XiaoxiaoNeural', 'voice_xiaoxiao'),
     o('zh-CN-XiaoyiNeural', 'voice_xiaoyi'),
     o('zh-CN-YunxiNeural', 'voice_yunxi'),
@@ -44,7 +44,7 @@ export const VOICE_LANGS: VoiceLang[] = [
   ]
   },
   {
-    lang: 'en', name: 'lang_name_en', sample: 'Hello, this is a voice preview from HanXun Reader.', options: [
+    lang: 'en', name: 'lang_name_en', sample: 'Hello, this is a voice preview from HanXun.', options: [
     o('en-US-AnaNeural', 'voice_ana'),
     o('en-US-EmmaMultilingualNeural', 'voice_emma'),
     o('en-US-AvaMultilingualNeural', 'voice_ava'),
@@ -58,7 +58,7 @@ export const VOICE_LANGS: VoiceLang[] = [
   ]
   },
   {
-    lang: 'ja', name: 'lang_name_ja', sample: 'こんにちは、漢塤リーダーの音声プレビューです。', options: [
+    lang: 'ja', name: 'lang_name_ja', sample: 'こんにちは、漢塤の音声プレビューです。', options: [
     o('ja-JP-NanamiNeural', 'voice_nanami'),
     o('ja-JP-KeitaNeural', 'voice_keita'),
   ]
@@ -71,7 +71,7 @@ export const VOICE_LANGS: VoiceLang[] = [
   ]
   },
   {
-    lang: 'es', name: 'lang_name_es', sample: 'Hola, esta es una muestra de voz de HanXun Reader.', options: [
+    lang: 'es', name: 'lang_name_es', sample: 'Hola, esta es una muestra de voz de HanXun.', options: [
     o('es-ES-XimenaNeural', 'voice_ximena'),
     o('es-MX-DaliaNeural', 'voice_dalia'),
     o('es-ES-ElviraNeural', 'voice_elvira'),
@@ -81,7 +81,7 @@ export const VOICE_LANGS: VoiceLang[] = [
   ]
   },
   {
-    lang: 'fr', name: 'lang_name_fr', sample: 'Bonjour, ceci est un aperçu de la voix de HanXun Reader.', options: [
+    lang: 'fr', name: 'lang_name_fr', sample: 'Bonjour, ceci est un aperçu de la voix de HanXun.', options: [
     o('fr-FR-EloiseNeural', 'voice_eloise'),
     o('fr-FR-DeniseNeural', 'voice_denise'),
     o('fr-FR-VivienneMultilingualNeural', 'voice_vivienne'),
@@ -91,7 +91,7 @@ export const VOICE_LANGS: VoiceLang[] = [
   ]
   },
   {
-    lang: 'de', name: 'lang_name_de', sample: 'Hallo, dies ist eine Stimmprobe von HanXun Reader.', options: [
+    lang: 'de', name: 'lang_name_de', sample: 'Hallo, dies ist eine Stimmprobe von HanXun.', options: [
     o('de-DE-AmalaNeural', 'voice_amala'),
     o('de-DE-KatjaNeural', 'voice_katja'),
     o('de-DE-SeraphinaMultilingualNeural', 'voice_seraphina'),
@@ -102,7 +102,7 @@ export const VOICE_LANGS: VoiceLang[] = [
   ]
   },
   {
-    lang: 'ru', name: 'lang_name_ru', sample: 'Здравствуйте, это образец голоса HanXun Reader.', options: [
+    lang: 'ru', name: 'lang_name_ru', sample: 'Здравствуйте, это образец голоса HanXun.', options: [
     o('ru-RU-SvetlanaNeural', 'voice_svetlana'),
     o('ru-RU-DmitryNeural', 'voice_dmitry'),
   ]

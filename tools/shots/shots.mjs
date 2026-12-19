@@ -24,6 +24,7 @@ button{font:inherit;color:inherit;background:transparent;border:0;border-radius:
 button:hover{background:var(--background-secondary)}
 .clickable-icon{color:var(--text-muted)}
 ${css}
+.hx-shot-layer{position:absolute;left:0;top:0}
 .hx-freeze{animation-play-state:paused!important;animation-delay:-120ms!important}</style></head><body class="${dark ? 'theme-dark' : 'theme-light'}"><div class="view-content">${note}</div>
 <script>window.__lang=${JSON.stringify(lang)}</script><script src="page.js"></script></body></html>`
 

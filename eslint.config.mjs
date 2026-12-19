@@ -4,8 +4,9 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 import obsidianmd from 'eslint-plugin-obsidianmd'
 
 export default defineConfig([
-  // 编出来的 main.js、构建和截图的 Node 脚本不是插件的代码
-  globalIgnores(['node_modules', 'build', 'main.js', 'esbuild.config.mjs', 'tools']),
+  // 编出来的 main.js、构建用的 Node 脚本（.mjs/.cjs）不是插件的代码。tools/ 里的 .ts 要查：
+  // 社区目录的审核扫整个仓库，0.3.0 就是栽在截图、冒烟的假 Obsidian 上（2026-12-19）
+  globalIgnores(['node_modules', 'build', 'main.js', '**/*.mjs', '**/*.cjs']),
   ...obsidianmd.configs.recommended,
   {
     languageOptions: {
@@ -26,7 +27,6 @@ export default defineConfig([
       'obsidianmd/no-global-this': 'off',
       'obsidianmd/prefer-window-timers': 'off',
       'obsidianmd/prefer-active-doc': 'off',
-      'obsidianmd/no-static-styles-assignment': 'off',
     },
   },
   {

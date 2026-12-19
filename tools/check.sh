@@ -10,7 +10,10 @@ node tools/vendor.mjs check
 echo '== 类型'
 npx tsc --noEmit -p .
 echo '== Obsidian 的规则（社区目录自动审核用的 eslint-plugin-obsidianmd）'
-npx eslint . --max-warnings 1
+# 社区目录的审核扫整个仓库（tools/、vendor/ 也算），有一条 error 就不过（0.3.0 就是这样没过的），所以整个仓库不许有 error；
+# 插件自己的代码连 warning 也压着（设置页那条要等 Obsidian 的新设置接口）
+npx eslint . --quiet
+npx eslint src --max-warnings 1
 echo '== 测试'
 npx tsx --test test/*.test.ts
 echo '== 编 main.js'

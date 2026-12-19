@@ -37,9 +37,9 @@ for (const T of [HTMLElement.prototype, SVGElement.prototype] as unknown as Arra
   T['toggleClass'] = function (this: Element, c: string, on: boolean) { this.classList.toggle(c, on) }
   T['detach'] = function (this: Element) { this.remove() }
   T['empty'] = function (this: Element) { this.replaceChildren() }
-  T['show'] = function (this: HTMLElement) { this.style.display = '' }
-  T['hide'] = function (this: HTMLElement) { this.style.display = 'none' }
-  T['toggle'] = function (this: HTMLElement, show: boolean) { this.style.display = show ? '' : 'none' }
+  T['show'] = function (this: HTMLElement) { this.hidden = false }
+  T['hide'] = function (this: HTMLElement) { this.hidden = true }
+  T['toggle'] = function (this: HTMLElement, show: boolean) { this.hidden = !show }
 }
 void P
 for (const T of [Node.prototype]) {
@@ -62,7 +62,10 @@ const ICONS: Record<string, string> = {
   'list-music': '<path d="M21 15V6"/><path d="M18.5 18a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z"/><path d="M12 12H3"/><path d="M16 6H3"/><path d="M12 18H3"/>',
 }
 export function setIcon(el: HTMLElement, name: string): void {
-  el.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[name] ?? ''}</svg>`
+  // 图标是上面写死的 Lucide 路径，用 DOMParser 解析成 SVG 再放进去（不用 innerHTML）
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[name] ?? ''}</svg>`
+  const parsed = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement
+  el.replaceChildren(el.doc.importNode(parsed, true))
 }
 export function getLanguage(): string {
   return (globalThis as Record<string, unknown>)['__lang'] as string ?? 'zh'

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// 汉埙Reader 的数据和消息长什么样。为什么这样定，见 docs/specs/v0.1-contracts.md。
+// 汉埙 的数据和消息长什么样。为什么这样定，见 docs/specs/v0.1-contracts.md。
 // 存到磁盘、传到别的设备的东西（Locator、Progress、Annotation、FileEntry）一旦发出去就只能加字段，不能改名、改含义。
 import type { WorkClues } from './identity.js'
 

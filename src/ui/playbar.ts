@@ -141,12 +141,18 @@ export class PlayBar {
 
   /** 挂到这篇笔记的视图底下，开始画墨线 */
   mount(host: HTMLElement): void {
-    if (this.el.parentElement !== host) host.appendChild(this.el)
+    if (this.el.parentElement !== host) {
+      this.el.parentElement?.removeClass('hanxun-aloud-bar-host')
+      host.appendChild(this.el)
+    }
+    // 播放条要贴着这个框定位；挂的时候给框加个类，不用 :has（审核提醒：整页的选择器会跟着重算）
+    host.addClass('hanxun-aloud-bar-host')
     if (!this.frame) this.frame = window.requestAnimationFrame((ts) => this.tick(ts))
   }
 
   unmount(): void {
     this.closePanel()
+    this.el.parentElement?.removeClass('hanxun-aloud-bar-host')
     this.el.detach()
     if (this.frame) window.cancelAnimationFrame(this.frame)
     this.frame = 0
@@ -220,8 +226,10 @@ export class PlayBar {
   /** 每一帧：印下沿那道线和正文里念到那句的下划线跟着声音变粗变细（减少动态效果时静着） */
   private tick(ts: number): void {
     const v = reducedMotion() ? 0.5 : this.level(ts)
-    this.ink.style.transform = `scaleX(${(0.35 + 0.65 * v).toFixed(3)})`
-    this.ink.style.opacity = (0.45 + 0.55 * v).toFixed(3)
+    // 暂停时印下沿那道线收成一小截、淡下去（以前用 CSS 的 !important 盖，审核提醒别用）
+    const paused = this.state?.paused ?? false
+    this.ink.style.transform = paused ? 'scaleX(0.35)' : `scaleX(${(0.35 + 0.65 * v).toFixed(3)})`
+    this.ink.style.opacity = paused ? '0.2' : (0.45 + 0.55 * v).toFixed(3)
     if (!this.state?.paused) this.act.ink(v)
     this.frame = window.requestAnimationFrame((n) => this.tick(n))
   }

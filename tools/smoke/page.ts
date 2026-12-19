@@ -67,15 +67,18 @@ async function run(): Promise<void> {
   })(app)
   plugin.data = { imagesEnabled: true }
   await plugin.onload()
-  leaves[0] = { view: { containerEl: document.body } } as never
+  leaves[0] = { view: { containerEl: document.body } }
   for (const f of ready) f()
   if (!document.body.classList.contains('hanxun-aloud-ink-brush')) throw new Error('body 上没挂墨线的类')
   // 侧边栏的图标照 Obsidian 的样子摆：图标的样式按 Lucide 描线图标来，路径一律 fill: none、细描边。
   // 我们的「埙」要照样画得出来（2026-11-18 那次在 Obsidian 里变成了一片空白）
-  const style = document.head.appendChild(document.createElement('style'))
-  style.textContent = '.svg-icon{fill:none;stroke:currentColor;stroke-width:2px} .svg-icon path,.svg-icon rect{fill:none;stroke-width:2px}'
+  // 用 adoptedStyleSheets 补上 Obsidian 给图标的样式，图标用 DOMParser 解析（不插 style 元素、不用 innerHTML）
+  const sheet = new CSSStyleSheet()
+  sheet.replaceSync('.svg-icon{fill:none;stroke:currentColor;stroke-width:2px} .svg-icon path,.svg-icon rect{fill:none;stroke-width:2px}')
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]
   const holder = document.body.appendChild(document.createElement('div'))
-  holder.innerHTML = ICON_SVG
+  const icon = new DOMParser().parseFromString(ICON_SVG.includes('xmlns') ? ICON_SVG : ICON_SVG.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"'), 'image/svg+xml').documentElement
+  holder.append(document.importNode(icon, true))
   const svg = holder.querySelector('svg')
   if (!svg) throw new Error('没有注册「埙」的图标')
   svg.classList.add('svg-icon')
@@ -282,7 +285,7 @@ async function run(): Promise<void> {
   const slow = new DataTransfer()
   slow.setData('text/plain', slowText)
   cursor = view.state.doc.length
-  const nativeTimeout = window.setTimeout
+  const nativeTimeout = window.setTimeout.bind(window)
   Object.assign(window, { setTimeout: (handler: TimerHandler, wait?: number) => nativeTimeout(handler, wait === 10_000 ? 10 : wait) })
   hooks.get('editor-paste')?.(new ClipboardEvent('paste', { clipboardData: slow, cancelable: true }), editor, info)
   if (!view.state.doc.toString().endsWith(slowText)) throw new Error('网页正文应该即时插入')
@@ -303,7 +306,7 @@ async function run(): Promise<void> {
   const master = control('启用媒体本地化') as HTMLInputElement
   master.checked = false
   master.dispatchEvent(new Event('change'))
-  if (binaryToggle.closest<HTMLElement>('div[style*="none"]') === null) throw new Error('总开关关了，下面的图片选项没有收起来')
+  if (binaryToggle.closest<HTMLElement>('div[hidden]') === null) throw new Error('总开关关了，下面的图片选项没有收起来')
   actions.clear()
   hooks.get('editor-menu')?.(menu as never, editor, info)
   if (actions.size !== 0) throw new Error('图片总开关关了，右键仍多出图片菜单')

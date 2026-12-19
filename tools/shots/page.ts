@@ -28,9 +28,7 @@ if (form === 'brush') {
   for (const r of Array.from(document.querySelector('.hanxun-aloud-speaking')!.getClientRects())) {
     rects.push({ left: r.left - o.left, top: r.top - o.top, right: r.right - o.left, bottom: r.bottom - o.top, width: r.width, height: r.height })
   }
-  const layer = host.createDiv({ cls: 'hanxun-aloud-brush-layer' })
-  layer.style.position = 'absolute'
-  layer.style.left = '0'
-  layer.style.top = '0'
+  // 摆放写在截图页的 <style> 里（shots.mjs 的 .hx-shot-layer）
+  const layer = host.createDiv({ cls: 'hanxun-aloud-brush-layer hx-shot-layer' })
   layer.createSvg('svg').append(brush(rects, { color: 'currentColor', opacity: 0.6 }))
 }

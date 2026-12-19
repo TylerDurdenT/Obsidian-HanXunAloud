@@ -55,7 +55,7 @@ body {
   color: var(--text-normal);
 }
 
-.markdown-preview-view:has(> .hanxun-aloud-brush-layer) {
+.markdown-preview-view.hanxun-aloud-brush-host {
   position: relative;
 }
 
@@ -114,7 +114,7 @@ body {
 }
 
 /* ---- 播放条：浮在笔记底下正中的一颗胶囊 ---- */
-.view-content:has(> .hanxun-aloud-bar) {
+.hanxun-aloud-bar-host {
   position: relative;
 }
 
@@ -316,11 +316,6 @@ body {
   background: var(--text-normal);
   transform-origin: center;
   opacity: 0.5;
-}
-
-.hanxun-aloud-bar.is-paused .hanxun-aloud-ink {
-  opacity: 0.2 !important;
-  transform: scaleX(0.35) !important;
 }
 
 .hanxun-aloud-progress {

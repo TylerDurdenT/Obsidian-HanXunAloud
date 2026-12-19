@@ -116,6 +116,7 @@ export class PreviewHighlight {
   }
 
   clear(): void {
+    this.layer?.parentElement?.removeClass('hanxun-aloud-brush-host')
     this.layer?.detach()
     this.layer = null
     this.range = null
@@ -123,9 +124,12 @@ export class PreviewHighlight {
   }
 
   private drawBrush(root: HTMLElement, range: Range): void {
+    this.layer?.parentElement?.removeClass('hanxun-aloud-brush-host')
     this.layer?.detach()
     this.layer = null
     if (!brushOn(root.doc)) return
+    // 那一层贴着能滚的框定位：给框加个类，不用 :has
+    root.addClass('hanxun-aloud-brush-host')
     const layer = root.createDiv({ cls: 'hanxun-aloud-brush-layer' })
     layer.createSvg('svg').append(brush(boxesIn(root, range), { color: 'currentColor', opacity: 0.6 }))
     this.layer = layer

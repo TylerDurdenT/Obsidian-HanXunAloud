@@ -7,6 +7,10 @@
 export interface BoxRect { left: number; top: number; right: number; bottom: number; width: number; height: number }
 
 const SVG = 'http://www.w3.org/2000/svg'
+// 笔画粗细绑在 CSS 变量上，跟着声音每帧变的是变量，不是这里。写成常量交给 style：Obsidian 插件汉埙朗读原样抄了这个文件，
+// Obsidian 社区目录的审核不许在元素上直接设写死的样式值（2026-12-19 汉埙朗读 0.3.0 栽在这两行上），设一个变量绑定照常可以
+const BRUSH_WIDTH = 'var(--hx-brush, 0px)'
+const INK_WIDTH = 'var(--hx-ink, 1.5px)'
 
 /** 同一行被行内元素切成好几段的方框并成一段：横排按下沿、竖排按右沿 */
 export function mergeLines(rects: readonly BoxRect[], vertical: boolean): BoxRect[] {
@@ -138,7 +142,7 @@ export function brush(rects: BoxRect[], options: { color?: string; opacity?: num
   // 透明度给整组：实的那段和散开的几缕叠在一起时不会叠出深一块
   g.setAttribute('opacity', String(options.opacity ?? 0.6))
   g.setAttribute('stroke-linejoin', 'round')
-  g.style.setProperty('stroke-width', 'var(--hx-brush, 0px)')
+  g.style.setProperty('stroke-width', BRUSH_WIDTH)
   if (options.ink !== undefined) g.style.setProperty('--hx-brush', options.ink)
   for (const r of mergeLines(rects, vertical)) {
     const k = strokeOf(r, vertical)
@@ -204,7 +208,7 @@ export function inkLine(rects: BoxRect[], options: { color?: string; wave?: bool
   g.setAttribute('fill', 'none')
   g.setAttribute('stroke', options.color ?? '#000')
   g.setAttribute('stroke-linecap', 'round')
-  g.style.setProperty('stroke-width', 'var(--hx-ink, 1.5px)')
+  g.style.setProperty('stroke-width', INK_WIDTH)
   if (options.ink !== undefined) g.style.setProperty('--hx-ink', options.ink)
   for (const r of mergeLines(rects, true)) {
     if (r.width <= 0 || r.height <= 0) continue

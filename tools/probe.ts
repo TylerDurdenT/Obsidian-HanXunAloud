@@ -9,14 +9,17 @@ import { EdgeTts, routeName } from '../src/edge/edge'
 import { connectWs } from '../src/edge/socket'
 import { ROUTES } from '../src/edge/protocol'
 
+/** 终端里的命令行工具，往标准输出写一行（不是插件，不进 Obsidian 的控制台） */
+const say = (line: string): void => void process.stdout.write(`${line}\n`)
+
 async function main(): Promise<void> {
   const text = process.argv[2] ?? '你好，这是汉埙朗读的试听。Hello from HanXun Aloud.'
   const voice = process.argv[3] ?? 'zh-CN-XiaoxiaoNeural'
   const edge = new EdgeTts({ connect: connectWs, route: 0 })
-  console.log(`念：${text}（${voice}）`)
+  say(`念：${text}（${voice}）`)
   for (const r of await edge.probe(text, voice)) {
     const head = `${r.route + 1}. ${routeName(r.route)}`
-    console.log(r.ok ? `${head}：通了，${r.ms} ms，${r.bytes} 字节${r.words ? '' : '，没拿到每个字的时间'}` : `${head}：不通，${r.error}`)
+    say(r.ok ? `${head}：通了，${r.ms} ms，${r.bytes} 字节${r.words ? '' : '，没拿到每个字的时间'}` : `${head}：不通，${r.error}`)
   }
   mkdirSync('build', { recursive: true })
   for (let i = 0; i < ROUTES.length; i++) {
@@ -25,7 +28,7 @@ async function main(): Promise<void> {
       const mp3 = await one.synth(text, voice, 1.15)
       if (one.route === i) {
         writeFileSync(`build/probe-${i + 1}.mp3`, mp3.audio)
-        console.log(`build/probe-${i + 1}.mp3：第 ${i + 1} 种念的（裁过静音、1.15 倍速）`)
+        say(`build/probe-${i + 1}.mp3：第 ${i + 1} 种念的（裁过静音、1.15 倍速）`)
       }
     } catch {
       // 上面已经报过

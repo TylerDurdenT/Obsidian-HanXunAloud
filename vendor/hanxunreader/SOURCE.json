@@ -1,8 +1,8 @@
 {
   "repo": "TylerDurdenT/HanXunReader",
-  "commit": "1b193d9d70d86bde98970aa1d2a503f854c7c21f",
+  "commit": "bdd432b9e0ecdc7c8811911710434430c59249c5",
   "files": {
-    "contracts/src/types.ts": "c0081017675a680eee2f979e93f39ea44a919f7ca96309460e2e0809a258f5a5",
+    "contracts/src/types.ts": "85208ac2cf6e9922ef9ef671f120c96e7205ed85b8d068915db0342023451b57",
     "contracts/src/identity.ts": "cbf63899107be0ee826beb0e16ae4ed03fc2c7b0c6606a597af7261e5415d058",
     "contracts/src/text.ts": "89621c745437cc0162f4f06f7e597c409aecac0294c35bf772663be67c15ecf2",
     "contracts/src/sentences.ts": "b84a033d510883c2ba6625d548ae814fb487c07e3bde28375351be55d4a2fc54",
@@ -10,10 +10,10 @@
     "shared/common/Str.ts": "66a9b37dd118c49b5bcf0123e847c42e855987cfb2768da3d5bf2584e5499181",
     "shared/tts/Gec.ts": "999e9b0d911182800f7f2ec414c3e8ebe148542eb5a605a0b31c03ba84580dfa",
     "shared/tts/Audio.ts": "534b327648981917b1bb22b789eebef9583adfb6eac7b0ec240f1cb27f991f20",
-    "shared/tts/Voices.ts": "a18032b00d5264ce9c9fbf9f76302476193c093d7b4448f46d00d257868d193b",
+    "shared/tts/Voices.ts": "fae0f986ab815f9ee71758c018b9fb28be9d15a0e534c47f3c03a3a322c26ccc",
     "shared/tts/Fallback.ts": "776e142fa8ae0dcea96962dcb0fcad2d58b4c8e6962cfaa1adfd56cdc240504b",
     "contracts/src/level.ts": "a08af9ea9e5f9f78c93dfa16177ec9402be885b878ebbbafb54ab206a3de9734",
-    "core/src/brush.ts": "59c3b99009cbef817e5c6e3ff0a3680e482aa01e6c44fd382eafa64a0188b709",
+    "core/src/brush.ts": "1132d3985d0bb762afe962bd64147723edddaba735614d536de033cf9192e758",
     "tauri/ui/src/xun.ts": "f9d8c83e3221ddfc6ae50c55040d0674d0df842ba413082b5a9355a1f3c3969e"
   }
 }
