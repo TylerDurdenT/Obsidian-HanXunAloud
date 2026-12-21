@@ -66,10 +66,12 @@ function cut(text: string, start: number, end: number): Array<[number, number]> 
       at = s + MAX_SENTENCE
       if (isHigh(text.charCodeAt(at - 1))) at--
     }
-    // 剩下的尾巴要是只有标点，会被当成空句扔掉，那就把切点往前挪，让尾巴带上几个字
+    // 剩下的尾巴要是只有标点，会被当成空句扔掉，那就把切点往前挪，让尾巴带上几个字。
+    // 尾巴比前半还长（一个字后面一长串分隔线）就挪不动了，剩下的整个算一句；不这样切点会挪到这句开头前面，一直往回转
     if (!hasWords(text.slice(at, end))) {
       at -= end - at
       if (isHigh(text.charCodeAt(at - 1))) at--
+      if (at <= s) break
     }
     out.push([s, at])
     s = at
@@ -82,7 +84,17 @@ function cut(text: string, start: number, end: number): Array<[number, number]> 
 function spoken(st: SectionText, start: number, end: number): string {
   let out = ''
   let pos = start
-  for (const [a, b] of st.silent) {
+  // silent 按 start 排好、互不重叠，二分找到第一段 b > start 的，不每句从头走一遍（长笔记几万段时整篇切句要十几秒）
+  const silent = st.silent
+  let lo = 0
+  let hi = silent.length
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1
+    if (silent[mid]![1] <= start) lo = mid + 1
+    else hi = mid
+  }
+  for (let i = lo; i < silent.length; i++) {
+    const [a, b] = silent[i]!
     if (b <= pos) continue
     if (a >= end) break
     if (a > pos) out += st.text.slice(pos, a)

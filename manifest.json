@@ -1,7 +1,7 @@
 {
   "id": "hanxun-aloud",
   "name": "HanXun Aloud - Edge TTS",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "minAppVersion": "1.8.7",
   "description": "Text to speech (TTS) for your notes with free Edge neural voices. Highlights each sentence as it's read, picks a voice for each sentence's language, and saves notes as MP3.",
   "author": "QinJian HanXun",

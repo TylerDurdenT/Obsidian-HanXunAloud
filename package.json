@@ -1,6 +1,6 @@
 {
   "name": "hanxun-aloud",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "private": true,
   "description": "汉埙朗读 HanXun Aloud: read Obsidian notes aloud with Edge voices, sentence by sentence",
   "license": "AGPL-3.0-or-later",

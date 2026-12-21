@@ -147,8 +147,20 @@ export function noteScript(src: string): Line[] {
 
 /** 一句两头的标记（标题的 #、列表号、链接的括号）和空白不算在高亮里 */
 function tighten(st: SectionText, start: number, end: number): [number, number] {
-  const quiet = (i: number) => /\s/.test(st.text[i]) || st.silent.some(([a, b]) => i >= a && i < b)
+  const quiet = (i: number) => /\s/.test(st.text[i]) || inSilent(st.silent, i)
   while (start < end && quiet(start)) start++
   while (end > start && quiet(end - 1)) end--
   return [start, end]
+}
+
+/** i 在不在 silent 里。silent 排好、互不重叠，二分；长笔记有几万段，每个字都从头找一遍要好几秒 */
+function inSilent(silent: Range[], i: number): boolean {
+  let lo = 0
+  let hi = silent.length
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1
+    if (silent[mid][1] <= i) lo = mid + 1
+    else hi = mid
+  }
+  return lo < silent.length && silent[lo][0] <= i
 }

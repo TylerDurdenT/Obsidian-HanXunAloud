@@ -56,3 +56,19 @@ test('多行代码块的每一行都跳过，未闭合时跳到文末', () => {
   assert.deepEqual(said('正文。\n~~~js\na\nb\n~~~\n结尾。'), ['正文。', '结尾。'])
   assert.deepEqual(said('正文。\n~~~js\na\nb'), ['正文。'])
 })
+
+test('一个字后面跟着一长串分隔符号的笔记也能念，不卡死 Obsidian', () => {
+  // 0.3.1 以前切句碰到这种行会一直转下去，整个 Obsidian 卡死，重开再点朗读照样卡（2026-12-21 作者报的）
+  const lines = noteScript('前面一句。\n\n字' + '─'.repeat(400) + '\n\n后面一句。')
+  assert.deepEqual(lines.map((l) => l.text).filter((t) => t.includes('句')), ['前面一句。', '后面一句。'])
+})
+
+test('几十万字的长笔记切句不慢', () => {
+  const para = (i: number) => `## 第${i}节\n\n这是**很长的**笔记，有 [[链接|别名]] 和 [字](https://example.com/a)，还有 \`code\` 和 #标签 。English with *emphasis* here.\n\n- 列表 ==高亮==\n\n`
+  const src = Array.from({ length: 3000 }, (_, i) => para(i)).join('')
+  const t = performance.now()
+  const lines = noteScript(src)
+  const ms = performance.now() - t
+  assert.ok(lines.length > 10000)
+  assert.ok(ms < 3000, `切了 ${Math.round(ms)} 毫秒`)
+})
