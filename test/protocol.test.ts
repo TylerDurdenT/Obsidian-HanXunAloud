@@ -2,7 +2,7 @@
 // Edge 朗读里不联网的那一半。令牌的样例、换连法的规矩照汉埙Reader 的 tauri/host/src/edge.rs 的测试
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { audioOf, gecToken, parseHttpDate, ROUTES, RouteError, ssmlMessage, tryRoutes, webSha256, wsUrl } from '../src/edge/protocol'
+import { audioOf, gecToken, NoAudio, parseHttpDate, ROUTES, RouteError, ssmlMessage, tryRoutes, webSha256, wsUrl } from '../src/edge/protocol'
 import { EdgeTts } from '../src/edge/edge'
 import type { Connect } from '../src/edge/socket'
 
@@ -105,4 +105,29 @@ test('probe 三种挨个试、各报各的', async () => {
   })
   const r = await edge.probe('试', 'zh-CN-XiaoxiaoNeural')
   assert.deepEqual(r.map((x) => [x.route, x.ok, x.error]), [[0, true, ''], [1, true, ''], [2, false, 'HTTP 403']])
+})
+
+test('校正过时钟以后电脑自己把时间对准了，下一句还能连上', async () => {
+  // 偏差是「服务器减本机」，以前算成了「服务器减校正过的时间」：对准以后两头来回跳，一直 403，重开 Obsidian 才好
+  let local = 1_791_888_000 - 600
+  const connect: Connect = async (_url, _headers, _messages, nowSec) => {
+    const off = 1_791_888_000 - nowSec
+    if (Math.abs(off) >= 60) throw new RouteError('HTTP 403', off)
+    return { audio: new Uint8Array([1]), metas: [] }
+  }
+  const edge = new EdgeTts({ connect, route: 0, pauseMs: 0, now: () => local })
+  await edge.synth('一', 'zh-CN-XiaoxiaoNeural', 1)
+  assert.equal(edge.skew, 600)
+  local = 1_791_888_000
+  await edge.synth('二', 'zh-CN-XiaoxiaoNeural', 1)
+  assert.equal(edge.skew, 0)
+  local = 1_791_888_000 - 300
+  assert.ok((await edge.probe('三', 'zh-CN-XiaoxiaoNeural')).every((r) => r.ok))
+})
+
+test('Edge 连上了、念完了，就是没有声音（它念不出的字）：给空的音频，不当成连不上，也不再转第二圈', async () => {
+  let calls = 0
+  const edge = new EdgeTts({ connect: async () => { calls++; throw new NoAudio() }, route: 0, pauseMs: 0 })
+  assert.equal((await edge.synth('հայերեն', 'en-US-AnaNeural', 1)).audio.length, 0)
+  assert.equal(calls, 3)
 })

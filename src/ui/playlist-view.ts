@@ -88,6 +88,7 @@ export function playlistView(leaf: WorkspaceLeaf, host: PlaylistHost): ItemView 
           this.dragFrom = i
           e.dataTransfer?.setData('text/plain', String(i))
         })
+        li.addEventListener('dragend', () => { this.dragFrom = -1 })
         li.addEventListener('dragover', (e) => {
           e.preventDefault()
           li.addClass('is-drop')

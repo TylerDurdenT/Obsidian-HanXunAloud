@@ -17,8 +17,8 @@ export interface BarActions {
   stop(): void
   exportMp3(): void
   setRate(rate: number): void
-  /** 「记」：把正在念的这句（和前一句）标成高亮 */
-  mark(): void
+  /** 「记」：把正在念的这句（和前一句）标成高亮；没标上给 false，印就不盖 */
+  mark(): boolean
   /** 「定位」：滚到念到的那句（念的时候不自己跟着滚） */
   locate(): void
   /** 这一刻的音量（0～1），交给正文里那句的墨线；画在哪由调用的一方定 */
@@ -107,8 +107,7 @@ export class PlayBar {
     this.ji = el.createEl('button', { cls: 'hanxun-aloud-ji', text: '记' })
     this.ji.setAttribute('aria-label', t('barMark'))
     this.ji.addEventListener('click', () => {
-      act.mark()
-      this.stamp()
+      if (act.mark()) this.stamp()
     })
 
     const progress = el.createDiv({ cls: 'hanxun-aloud-progress' })

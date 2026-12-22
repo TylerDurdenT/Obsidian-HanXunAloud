@@ -70,6 +70,8 @@ export interface MakeOptions {
   rate: number
   /** 第 done 段合成好了（一共 total 段） */
   onProgress?: (done: number, total: number) => void
+  /** 有几段 Edge 念不出来、跳过了（一段都没跳就不叫） */
+  onSkipped?: (n: number) => void
   /** 用户点了「停」 */
   cancelled?: () => boolean
   signal?: AbortSignal
@@ -111,5 +113,8 @@ export async function makeMp3(parts: Part[], o: MakeOptions): Promise<Uint8Array
     done.push(audio)
     o.onProgress?.(done.length, parts.length)
   }
+  const skipped = done.filter((a) => a.length === 0).length
+  if (skipped === done.length) throw new Error('no audio')
+  if (skipped > 0) o.onSkipped?.(skipped)
   return joinMp3(done)
 }

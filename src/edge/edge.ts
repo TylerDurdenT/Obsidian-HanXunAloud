@@ -3,7 +3,7 @@
 // 拿到的 MP3 按每个字的时间裁掉前后的静音（汉埙Reader 的 Audio.ts）。连上的是哪种、时钟差多少记下来，下一句先用。
 import { EDGE_ROUNDS, ROUND_PAUSE_MS, withRounds } from '../../vendor/hanxunreader/shared/tts/Fallback'
 import { Span, spanOf, trimSilence, wordsOf } from '../../vendor/hanxunreader/shared/tts/Audio'
-import { configMessage, handshakeHeaders, randomId, ROUTES, RouteError, Sha256, ssmlMessage, tryRoutes, webSha256, wsUrl } from './protocol'
+import { configMessage, handshakeHeaders, NoAudio, randomId, ROUTES, RouteError, Sha256, ssmlMessage, tryRoutes, webSha256, wsUrl } from './protocol'
 import { Connect, Spoken } from './socket'
 
 export interface EdgeOptions {
@@ -19,7 +19,7 @@ export interface EdgeOptions {
   pauseMs?: number
 }
 
-/** 合成好的一句：裁过静音的 MP3，和每个字从第几毫秒念到第几毫秒（墨线跟着它起伏，时间按裁之前的算，levelOf 自己对齐） */
+/** 合成好的一句：裁过静音的 MP3（Edge 念不出的是空的），和每个字从第几毫秒念到第几毫秒（墨线跟着它起伏，时间按裁之前的算，levelOf 自己对齐） */
 export interface Voiced {
   audio: Uint8Array
   words: Span[]
@@ -55,13 +55,30 @@ export class EdgeTts {
     signal?.throwIfAborted()
     const t = this.now() + skew
     const url = await wsUrl(ROUTES[route], t, randomId(), this.sha)
-    return this.o.connect(url, handshakeHeaders(), [configMessage(), ssmlMessage(randomId(), text, voice, rate)], t, signal)
+    try {
+      return await this.o.connect(url, handshakeHeaders(), [configMessage(), ssmlMessage(randomId(), text, voice, rate)], t, signal)
+    } catch (e) {
+      // 连的那一半拿校过的时间去比，换回「服务器减本机」：不然电脑后来自己对准了时间，偏差就在两头来回跳，再也连不上
+      if (e instanceof RouteError && e.skew !== null) throw new RouteError(e.message, skew + e.skew)
+      throw e
+    }
   }
 
-  /** 合成一句。都不通抛最后那一种的错 */
+  /** 合成一句。都不通抛最后那一种的错；连得上、可是这几个字 Edge 念不出来的，给空的音频（再转一圈也一样） */
   async synth(text: string, voice: string, rate: number, signal?: AbortSignal): Promise<Voiced> {
-    const got = await withRounds(EDGE_ROUNDS, this.o.pauseMs ?? ROUND_PAUSE_MS, () =>
-      tryRoutes(this.route, this.skew, (i, skew) => this.once(i, skew, text, voice, rate, signal)))
+    const got = await withRounds(EDGE_ROUNDS, this.o.pauseMs ?? ROUND_PAUSE_MS, async () => {
+      let mute = false
+      try {
+        return await tryRoutes(this.route, this.skew, (i, skew) => this.once(i, skew, text, voice, rate, signal).catch((e: unknown) => {
+          mute ||= e instanceof NoAudio
+          throw e
+        }))
+      } catch (e) {
+        if (mute) return null
+        throw e
+      }
+    })
+    if (!got) return { audio: new Uint8Array(0), words: [] }
     this.skew = got.skew
     if (got.route !== this.route) {
       this.route = got.route

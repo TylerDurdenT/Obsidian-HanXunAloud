@@ -121,11 +121,18 @@ export function parseHttpDate(s: string): number | null {
 
 /** 一种连法这次没成 */
 export class RouteError extends Error {
-  /** 被拒、而且服务器时间和本机差了一分钟以上时，服务器减本机的秒数：校正一次再试同一种 */
+  /** 被拒、而且服务器时间和这次用的时间差了一分钟以上时，该用的偏差（服务器减本机的秒数）：校正一次再试同一种 */
   readonly skew: number | null
   constructor(message: string, skew: number | null = null) {
     super(message)
     this.skew = skew
+  }
+}
+
+/** 连上了、也念完了，可是一点声音都没给：这几个字这个音色念不出来（音标、亚美尼亚文、生僻符号……） */
+export class NoAudio extends RouteError {
+  constructor() {
+    super('no audio')
   }
 }
 

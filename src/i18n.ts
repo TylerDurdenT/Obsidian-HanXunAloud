@@ -54,6 +54,8 @@ export const STRINGS = {
   mp3NoteChanged: { zh: '原笔记已切换或修改。MP3 已保存，请手动插入链接。', en: 'The original note changed. The MP3 was saved. Insert its link manually.' },
   mp3Cancelled: { zh: '停下了，没有存', en: 'Stopped; nothing was saved' },
   mp3Busy: { zh: '已经在存一个 MP3 了，等它存完', en: 'Already saving an MP3; wait for it to finish' },
+  mp3Skipped: { zh: '（有 {0} 段 Edge 念不出来，跳过了）', en: ' ({0} parts skipped: Edge has no sound for them)' },
+  markFailed: { zh: '这句没记上：已经是高亮、两头的格式拆不开，或者正在念的笔记没开着', en: 'Couldn’t mark this sentence: it’s already highlighted, its formatting can’t be split, or its note isn’t open' },
   mp3Fast: { zh: '（语速超过两倍的那一截只在播放时加快，文件里是两倍速）', en: ' (speeds above 2× only apply during playback; the file is at 2×)' },
   greet: { zh: '汉埙朗读 {0} 装好了。左边栏点「埙」开始念，或者在笔记里右键选「朗读」。', en: 'HanXun Aloud {0} is ready. Click the 埙 seal in the left ribbon, or right-click in a note and choose “Read aloud”.' },
   ribbonRead: { zh: '汉埙朗读：读这篇笔记', en: 'HanXun Aloud: read this note' },

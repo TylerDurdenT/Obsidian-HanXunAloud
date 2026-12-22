@@ -2,7 +2,7 @@
 // 「记」把一句标成 ==高亮==：两头的标记不能被劈开，劈得开的往两边吃进来，吃不进来的就不记
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { markRange } from '../src/script/mark'
+import { markChanges, markRange } from '../src/script/mark'
 
 const wrap = (text: string, a: number, b: number) => {
   const r = markRange(text, a, b)
@@ -32,4 +32,20 @@ test('已经高亮过的、跨行的不记', () => {
   assert.equal(markRange(t, 2, t.length - 2), null)
   const n = '第一行\n第二行'
   assert.equal(markRange(n, 0, n.length), null)
+})
+
+const apply = (text: string, spans: Array<[number, number]>, before = false) => {
+  let out = text
+  for (const c of markChanges(text, spans, before).reverse()) out = out.slice(0, c.from) + c.insert + out.slice(c.to)
+  return out
+}
+
+test('前一句和这句挨着：合成一段高亮，中间不留 ====', () => {
+  const t = '一。二。三。'
+  assert.equal(apply(t, [[0, 2], [2, 4]]), '==一。二。==三。')
+  // 前一句上回记过了：把它收尾的 == 挪到这句后面
+  assert.equal(apply('==一。二。==三。', [[8, 10]], true), '==一。二。三。==')
+  // 前面那对 == 不是我们记的，不动它
+  assert.equal(apply('==一。二。==三。', [[8, 10]]), '==一。二。====三。==')
+  assert.equal(apply('One. Two.', [[0, 4], [5, 9]]), '==One.== ==Two.==')
 })

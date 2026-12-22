@@ -5,13 +5,13 @@ import { addIcon, App, Editor, FileSystemAdapter, MarkdownFileInfo, MarkdownView
 import type { EditorView } from '@codemirror/view'
 import { EdgeTts } from './edge/edge'
 import { connectWs } from './edge/socket'
-import { beginTracking, clearSpeaking, highlightExtension, mapRange, scrollToSpeaking, showSpeaking } from './editor/highlight'
-import { markRange } from './script/mark'
+import { beginTracking, clearSpeaking, highlightExtension, keepTracking, mapRange, scrollToSpeaking, showSpeaking } from './editor/highlight'
+import { markChanges, markRange } from './script/mark'
 import { xun } from '../vendor/hanxunreader/tauri/ui/src/xun'
 import { redrawBrush } from './editor/brush-layer'
 import { clearInkLevel, INK_FORMS, inkClass, setInkForm, setInkLevel } from './ink'
 import { snippet } from './export/name'
-import { freeName, mp3Folder } from './export/place'
+import { freeName, mp3Folder, takenIn } from './export/place'
 import { Cancelled, charsOf, estimateSecs, makeMp3, MP3_LONG, planParts } from './export/mp3'
 import { t } from './i18n'
 import { NoteImages } from './images/note-images'
@@ -32,6 +32,8 @@ interface Session {
   mv: MarkdownView
   file: TFile | null
   cm: EditorView | null
+  /** 开始念那一刻的原文（朗读稿的位置都是它里面的） */
+  src: string
   /** 从朗读列表里念的第几篇；不是从列表念的为 -1 */
   listAt: number
 }
@@ -70,7 +72,6 @@ export default class HanXunAloud extends Plugin {
   private readonly marked = new Set<number>()
   /** 这篇笔记里每一章从哪开始（标题的位置），「上一章」「下一章」用 */
   private chapters: number[] = []
-  /** 念朗读列表用的那个标签页：一篇念完下一篇还开在这里，不去换掉你正在写的那一页 */
   /** 念列表时插件自己开的那一页，和插件放进去的那篇（只换这一页，用户的标签页不动） */
   private listTab: { leaf: WorkspaceLeaf, file: TFile } | null = null
   private readonly player = new ListPlayer<TFile, MarkdownView>({
@@ -189,8 +190,7 @@ export default class HanXunAloud extends Plugin {
     this.addCommand({ id: 'next', name: t('barNext'), checkCallback: (c) => this.whenReading(c, () => this.narrator.jump(this.narrator.cur + 1)) })
     this.addCommand({ id: 'locate', name: t('barLocate'), checkCallback: (c) => this.whenReading(c, () => this.locate()) })
     this.addCommand({ id: 'mark', name: t('barMark'), checkCallback: (c) => this.whenReading(c, () => {
-      this.mark()
-      this.bar.stamp()
+      if (this.mark()) this.bar.stamp()
     }) })
     this.addCommand({ id: 'export-mp3', name: t('cmdMp3'), callback: () => this.exportActive() })
     const noteImages = new NoteImages(this)
@@ -513,8 +513,9 @@ export default class HanXunAloud extends Plugin {
     this.endSession()
     // Obsidian 的编辑器底下是 CodeMirror 6，公开的类型里没写，各家插件都这样取
     const cm = (mv.editor as unknown as { cm?: EditorView }).cm ?? null
-    this.session = { mv, file: mv.file, cm, listAt }
-    this.chapters = chapterStarts(mv.editor.getValue())
+    const src = mv.editor.getValue()
+    this.session = { mv, file: mv.file, cm, src, listAt }
+    this.chapters = chapterStarts(src)
     if (cm) beginTracking(cm)
     this.marked.clear()
     this.bar.mount(mv.contentEl)
@@ -537,7 +538,10 @@ export default class HanXunAloud extends Plugin {
       this.preview.show(root, line.text)
     } else {
       this.preview.clear()
-      if (s.cm) showSpeaking(s.cm, line.start, line.end)
+      if (s.cm) {
+        keepTracking(s.cm, s.src)
+        showSpeaking(s.cm, line.start, line.end)
+      }
     }
   }
 
@@ -615,10 +619,11 @@ export default class HanXunAloud extends Plugin {
     const s = this.session
     const line = n.lines[n.cur]
     if (!n.active || !s || !line || s.mv.file !== s.file) return
+    if (s.cm) keepTracking(s.cm, s.src)
     if (s.mv.getMode() === 'preview') {
       if (!this.preview.scrollTo()) {
         // 那一段还没渲染出来：先让 Obsidian 滚到那一行，渲染出来再标、再滚到中间
-        s.mv.previewMode.applyScroll(s.mv.editor.offsetToPos(line.start).line)
+        s.mv.previewMode.applyScroll(s.mv.editor.offsetToPos(s.cm ? mapRange(s.cm, line.start, line.end)[0] : line.start).line)
         window.setTimeout(() => {
           if (this.session !== s || s.mv.file !== s.file || s.mv.getMode() !== 'preview') return
           if (n.lines[n.cur] === line && this.preview.show(s.mv.previewMode.containerEl, line.text)) this.preview.scrollTo()
@@ -645,24 +650,36 @@ export default class HanXunAloud extends Plugin {
     this.inkHosts = hosts
   }
 
-  /** 「记」：正在念的这句和前一句标成 ==高亮==，响一声埙音。同一句记过不再记；标不了的（格式会坏、跨行）跳过 */
-  private mark(): void {
+  /**
+   * 「记」：正在念的这句和前一句标成 ==高亮==，响一声埙音。同一句记过不再记；标不了的（格式会坏、跨行）跳过。
+   * 正在念的这句没记上就说一声、给 false，别响一声让人以为记下了
+   */
+  private mark(): boolean {
     const n = this.narrator
     const s = this.session
-    xun()
-    if (!n.active || !s?.cm || s.mv.file !== s.file) return
-    const cm = s.cm
-    const text = cm.state.doc.toString()
-    const inserts: number[] = []
-    for (const i of [n.cur - 1, n.cur]) {
-      const line = n.lines[i]
-      if (!line || i < n.first || this.marked.has(i)) continue
-      const [a, b] = mapRange(cm, line.start, line.end)
-      const r = markRange(text, a, b)
-      this.marked.add(i)
-      if (r) inserts.push(r[0], r[1])
+    if (n.active && s?.cm && s.mv.file === s.file) {
+      const cm = s.cm
+      keepTracking(cm, s.src)
+      const text = cm.state.doc.toString()
+      const spans: Array<[number, number]> = []
+      let before = false
+      for (const i of [n.cur - 1, n.cur]) {
+        const line = n.lines[i]
+        if (!line || i < n.first || this.marked.has(i)) continue
+        const r = markRange(text, ...mapRange(cm, line.start, line.end))
+        if (!r) continue
+        if (spans.length === 0) before = this.marked.has(i - 1)
+        spans.push(r)
+        this.marked.add(i)
+      }
+      if (spans.length > 0) cm.dispatch({ changes: markChanges(text, spans, before) })
     }
-    if (inserts.length > 0) cm.dispatch({ changes: inserts.map((at) => ({ from: at, insert: '==' })) })
+    if (!this.marked.has(n.cur)) {
+      new Notice(t('markFailed'))
+      return false
+    }
+    xun()
+    return true
   }
 
   // ---- 存成 MP3 ----
@@ -725,20 +742,24 @@ export default class HanXunAloud extends Plugin {
       controller.abort()
     })
     const progress = new Notice(frag, 0)
+    let skipped = 0
     try {
+      // 文件夹先建好：建不成（名字里有不能用的字）马上说，别等念了十几分钟才白念
+      const folder = await this.mp3Dir(file)
       const mp3 = await makeMp3(parts, {
         synth: (tx, v, r) => this.edge.synth(tx, v, r, signal),
         rate: this.prefs.rate,
         onProgress: (d, n) => text.setText(t('mp3Progress', d, n)),
+        onSkipped: (n) => { skipped = n },
         signal,
       })
       const name = `${file.basename}${selection ? ` - ${snippet(lines)}` : ''}.mp3`
-      const path = await this.mp3Path(name, file)
+      const path = await this.mp3Path(folder, name, file)
       if (signal.aborted) throw new Cancelled()
       stop.disabled = true
       const saved = await this.app.vault.createBinary(path, mp3.slice().buffer)
       progress.hide()
-      this.announceSaved(saved, file, insert)
+      this.announceSaved(saved, file, insert, skipped)
     } catch (e) {
       progress.hide()
       if (e instanceof Cancelled) new Notice(t('mp3Cancelled'))
@@ -748,18 +769,27 @@ export default class HanXunAloud extends Plugin {
     }
   }
 
-  /** 存到哪：设置里填了文件夹就放那里（没有就建），没填照 Obsidian 的附件设置 */
-  private async mp3Path(name: string, file: TFile): Promise<string> {
+  /** 存到哪个文件夹：设置里填了就是它（没有就建，大小写不同的算同一个），没填给 null，照 Obsidian 的附件设置 */
+  private async mp3Dir(file: TFile): Promise<string | null> {
     const folder = mp3Folder(this.prefs.mp3Folder, file.path)
+    if (folder === null || folder === '') return folder
+    const { vault } = this.app
+    const have = vault.getFolderByPath(folder) ?? vault.getAllFolders(false).find((f) => f.path.toLowerCase() === folder.toLowerCase())
+    if (have) return have.path
+    await vault.createFolder(folder)
+    return folder
+  }
+
+  private async mp3Path(folder: string | null, name: string, file: TFile): Promise<string> {
     if (folder === null) return this.app.fileManager.getAvailablePathForAttachment(name, file.path)
-    if (folder !== '' && !this.app.vault.getFolderByPath(folder)) await this.app.vault.createFolder(folder)
-    return freeName(folder, name, (p) => this.app.vault.getAbstractFileByPath(p) !== null)
+    const at = folder === '' ? this.app.vault.getRoot() : this.app.vault.getFolderByPath(folder)
+    return freeName(folder, name, takenIn(at?.children.map((c) => c.name) ?? []))
   }
 
   /** 存好了：告诉一声，给两个按钮，插入到笔记（选中那段所在行的后面，没选就光标那行后面）、打开听 */
-  private announceSaved(saved: TFile, from: TFile, insert: ExportInsertion | null): void {
+  private announceSaved(saved: TFile, from: TFile, insert: ExportInsertion | null, skipped: number): void {
     const frag = createFragment()
-    frag.createSpan({ text: t('mp3Done', saved.name) + (this.prefs.rate > 2 ? t('mp3Fast') : '') })
+    frag.createSpan({ text: t('mp3Done', saved.name) + (skipped > 0 ? t('mp3Skipped', skipped) : '') + (this.prefs.rate > 2 ? t('mp3Fast') : '') })
     const row = frag.createDiv({ cls: 'hanxun-aloud-notice-row' })
     const notice = new Notice(frag, 12000)
     if (insert) {

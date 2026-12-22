@@ -10,6 +10,8 @@ import { ICON_ID, ICON_SVG } from '../../src/ui/icon'
 import { AloudSettingTab } from '../../src/ui/settings-tab'
 
 Object.assign(window, { activeDocument: document })
+// 不真的放声音：开始放了就一直停在这句上，插件念到哪句由下面的步骤来定
+Object.assign(window, { Audio: class { src = ''; ended = false; currentTime = 0; addEventListener() {} removeAttribute() {} pause() {} async play() {} } })
 
 const out = document.getElementById('out')!
 async function run(): Promise<void> {
@@ -341,6 +343,40 @@ async function run(): Promise<void> {
   listMenu.get('加入朗读列表')?.()
   const listed = (plugin.data as { playlist?: { items: string[] } }).playlist?.items ?? []
   if (listed[0] !== '作者/第一篇.md') throw new Error('右键「加入朗读列表」没把笔记记进列表')
+  // 念着的时候在前面加字、切到别的笔记再切回来，点「记」标的还是正在念的那句和前一句；切走时点「记」要说没记上
+  const reading = plugin as unknown as {
+    edge: { synth: () => Promise<{ audio: Uint8Array, words: [] }> }
+    narrator: { jump(i: number): void, cur: number }
+    read(mv: object, where: string): boolean
+    mark(): boolean
+    stopAll(): void
+  }
+  reading.edge.synth = () => Promise.resolve({ audio: new Uint8Array(1), words: [] })
+  const extensions = plugin.extensions.flat() as never
+  const load = (doc: string) => view.setState(EditorState.create({ doc, extensions }))
+  load('第一句。第二句。第三句。')
+  const mine = { path: '念的.md', basename: '念的' }
+  const mv = { editor, file: mine as object, contentEl: document.body, getMode: () => 'source' }
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 20))
+  if (!reading.read(mv, 'top')) throw new Error('没开始念')
+  await settle()
+  reading.narrator.jump(1)
+  await settle()
+  view.dispatch({ changes: { from: 0, insert: '加的字。' } })
+  const edited = view.state.doc.toString()
+  mv.file = {}
+  load('别的笔记，一个字都不该动。')
+  if (reading.mark() || !Notice.all.at(-1)?.startsWith('这句没记上')) throw new Error('切到别的笔记时点「记」，没说没记上')
+  if (view.state.doc.toString() !== '别的笔记，一个字都不该动。') throw new Error('「记」改了别的笔记')
+  mv.file = mine
+  load(edited)
+  if (!reading.mark()) throw new Error('切回来以后记不上')
+  if (view.state.doc.toString() !== '加的字。==第一句。第二句。==第三句。') throw new Error('「记」标错了地方：' + view.state.doc.toString())
+  reading.narrator.jump(2)
+  await settle()
+  reading.mark()
+  if (view.state.doc.toString() !== '加的字。==第一句。第二句。第三句。==') throw new Error('接着记没有接成一段：' + view.state.doc.toString())
+  reading.stopAll()
   settings.remove()
   view.destroy()
   plugin.onunload()

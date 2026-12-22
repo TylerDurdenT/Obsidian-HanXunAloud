@@ -7,7 +7,7 @@ import { Decoration, DecorationSet, EditorView } from '@codemirror/view'
 import { brushLayer } from './brush-layer'
 
 const setSpeaking = StateEffect.define<{ from: number; to: number } | null>()
-const startTracking = StateEffect.define<null>()
+const startTracking = StateEffect.define<ChangeSet>()
 
 const mark = Decoration.mark({ class: 'hanxun-aloud-speaking' })
 
@@ -16,7 +16,7 @@ const changesField = StateField.define<ChangeSet | null>({
   create: () => null,
   update(value: ChangeSet | null, tr: Transaction) {
     for (const e of tr.effects) {
-      if (e.is(startTracking)) return ChangeSet.empty(tr.state.doc.length)
+      if (e.is(startTracking)) return e.value
       if (e.is(setSpeaking) && e.value === null) return null
     }
     return value && tr.docChanged ? value.compose(tr.changes) : value
@@ -52,7 +52,24 @@ export function highlightExtension(): { extensions: Extension[]; brush: boolean 
 
 /** 开始念：从这一刻起攒改动 */
 export function beginTracking(view: EditorView): void {
-  view.dispatch({ effects: startTracking.of(null) })
+  view.dispatch({ effects: startTracking.of(ChangeSet.empty(view.state.doc.length)) })
+}
+
+/**
+ * 攒的改动要是丢了（同一个标签页里切到别的笔记再切回来，编辑器的状态整个换过；切去过阅读视图），拿开始念那一刻的原文和现在的比一比，
+ * 头尾一样的照样对得上，中间改过的那一截里的句子不标。没丢时什么都不做
+ */
+export function keepTracking(view: EditorView, src: string): void {
+  if (view.state.field(changesField, false) !== null) return
+  const now = view.state.doc.toString()
+  const max = Math.min(src.length, now.length)
+  let a = 0
+  while (a < max && src[a] === now[a]) a++
+  let z = 0
+  while (z < max - a && src[src.length - 1 - z] === now[now.length - 1 - z]) z++
+  const same = a === src.length && a === now.length
+  view.dispatch({ effects: startTracking.of(same ? ChangeSet.empty(a)
+    : ChangeSet.of({ from: a, to: src.length - z, insert: now.slice(a, now.length - z) }, src.length)) })
 }
 
 /** 开始念那一刻的 [from, to) 现在在哪（念着的时候笔记可能改过） */

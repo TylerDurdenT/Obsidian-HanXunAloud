@@ -14,6 +14,8 @@ import type { Settings } from '../settings'
 
 /** 正在放的这句后面最多先合成几句 */
 export const AHEAD = 2
+/** 连着这么多句 Edge 都没给声音，就不是字的问题，当成 Edge 出了问题 */
+const MUTE_MAX = 3
 /** Edge 自己最快念到两倍，再快的那一截交给播放器 */
 const EDGE_MAX = 2
 
@@ -67,6 +69,8 @@ export class Narrator {
   private readonly fallback = new Fallback()
   private url: string | null = null
   private preparing = false
+  /** 连着几句没有声音了 */
+  private mute = 0
   private gapTimer: number | null = null
   /** 这一句平滑过的音量（墨线用），和放这句时播放器的倍速 */
   private smooth: number[] = []
@@ -95,6 +99,9 @@ export class Narrator {
     this.stopAt = Math.min(to, lines.length)
     this.paused = false
     this.fallback.reset()
+    this.mute = 0
+    // Chromium 第一次问有哪些声音总是空的，问过才去取：先问一声，断网要换过去时就有了
+    systemVoices()
     this.run++
     void this.play(this.first)
   }
@@ -191,8 +198,12 @@ export class Narrator {
       const s = this.settings()
       const line = this.lines[i]
       p = this.tts.synth(line.text, voiceOf(line, s), splitRate(s.rate).edge)
-      p.catch(() => undefined) // 先合成的那几句出错时，等轮到它再报
-      this.made.set(i, p)
+      const made = p
+      this.made.set(i, made)
+      // 先合成的那几句出错时扔掉，轮到它再试一次：网断一下又好了，不该拿那时候的错换成系统的声音
+      made.catch(() => {
+        if (this.made.get(i) === made) this.made.delete(i)
+      })
     }
     return p
   }
@@ -215,6 +226,8 @@ export class Narrator {
     let voiced: Voiced
     try {
       voiced = await this.make(i)
+      if (run === this.run) this.mute = voiced.audio.length > 0 ? 0 : this.mute + 1
+      if (this.mute >= MUTE_MAX) throw new Error('no audio')
     } catch (e) {
       if (run !== this.run) return
       this.preparing = false
@@ -232,6 +245,14 @@ export class Narrator {
     }
     if (run !== this.run) return
     this.preparing = false
+    if (voiced.audio.length === 0) {
+      // Edge 念不出这几个字：跳过去接着念
+      this.audio.removeAttribute('src')
+      this.smooth = []
+      this.hooks.onLine(i)
+      this.afterLine()
+      return
+    }
     this.freeUrl()
     this.url = URL.createObjectURL(new Blob([voiced.audio as BlobPart], { type: 'audio/mpeg' }))
     this.audio.src = this.url
@@ -258,8 +279,8 @@ export class Narrator {
     if (this.fallback.shouldProbe(false)) {
       const s = this.settings()
       this.tts.synth(line.text, voiceOf(line, s), splitRate(s.rate).edge).then(
-        () => {
-          if (run === this.run && this.fallback.probed(true)) this.hooks.onSource?.(false, '')
+        (v) => {
+          if (run === this.run && this.fallback.probed(v.audio.length > 0)) this.hooks.onSource?.(false, '')
         },
         () => { if (run === this.run) this.fallback.probed(false) },
       )
@@ -280,7 +301,9 @@ export class Narrator {
     this.utter = u
     this.hooks.onLine(i)
     speechSynthesis.speak(u)
+    // 两句之间暂停过的话，Chromium 那边还停着，新来的这句会一直排着不念；它要手上有一句才肯接着，所以放在 speak 后面
     if (this.paused) speechSynthesis.pause()
+    else speechSynthesis.resume()
   }
 
   /** 一句放完：按句末停一下，再念下一句 */

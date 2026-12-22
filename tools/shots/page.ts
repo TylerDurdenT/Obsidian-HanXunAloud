@@ -11,7 +11,7 @@ const form = (q.get('ink') ?? 'brush') as 'brush' | 'line' | 'wave' | 'none'
 setInkForm(document.body, form)
 setInkLevel(document.body, 0.55)
 const bar = new PlayBar({
-  toggle() {}, prev() {}, next() {}, jump() {}, stop() {}, exportMp3() {}, setRate() {}, mark() {}, locate() {},
+  toggle() {}, prev() {}, next() {}, jump() {}, stop() {}, exportMp3() {}, setRate() {}, mark: () => true, locate() {},
   prevChapter() {}, nextChapter() {}, nextNote() {}, openList() {},
   ink: (v: number) => setInkLevel(document.querySelector<HTMLElement>('.view-content')!, v),
   textOf: () => '念到的那一句用一道毛笔托着',

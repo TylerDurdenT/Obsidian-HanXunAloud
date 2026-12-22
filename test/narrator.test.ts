@@ -149,3 +149,92 @@ test('自己念完了 onEnd 报 finished，按了停不报：朗读列表只在�
   }
   assert.deepEqual(ends, [false, true])
 })
+
+/** 像 Chromium 那样的 speechSynthesis：没在念的时候也能暂停，暂停着来的新句子排着不念，直到 resume；没在念时 resume 不算数 */
+function fakeSpeech(voices: () => unknown[] = () => [{}]) {
+  const spoken: string[] = []
+  let paused = false
+  let now: { text: string; onend: (() => void) | null } | null = null
+  const start = () => {
+    const u = now
+    if (!u || paused) return
+    spoken.push(u.text)
+    setTimeout(() => {
+      if (now !== u) return
+      now = null
+      u.onend?.()
+    }, 1)
+  }
+  g['SpeechSynthesisUtterance'] = class { lang = ''; rate = 1; onend: (() => void) | null = null; onerror = null; constructor(public text: string) {} }
+  g['speechSynthesis'] = {
+    getVoices: voices,
+    speak: (u: typeof now) => { now = u; start() },
+    cancel: () => { now = null; paused = false },
+    pause: () => { paused = true },
+    resume: () => { if (now && paused) { paused = false; start() } },
+  }
+  return spoken
+}
+
+test('系统的声音念着、停在两句中间时暂停，接着读还能出声', async () => {
+  const spoken = fakeSpeech()
+  const n = new Narrator({ synth: async () => { throw new Error('offline') } }, () => ({ ...DEFAULTS, rate: 1 }), { onLine: () => {}, onEnd: () => {}, onError: () => assert.fail() })
+  n.start(noteScript('第一句。第二句。第三句。'), 0)
+  await new Promise((r) => setTimeout(r, 30))
+  assert.deepEqual(spoken, ['第一句。'])
+  n.pause() // 第一句刚念完，正在两句之间停着
+  await new Promise((r) => setTimeout(r, 300))
+  n.resume()
+  await new Promise((r) => setTimeout(r, 300))
+  assert.equal(spoken[1], '第二句。')
+  n.stop()
+  delete g['speechSynthesis']
+})
+
+test('系统的声音要问第二次才给得出来（Chromium 第一次总是空的）：断网时第一次朗读就能换过去', async () => {
+  let asked = 0
+  const spoken = fakeSpeech(() => (asked++ === 0 ? [] : [{}]))
+  const n = new Narrator({ synth: async () => { throw new Error('offline') } }, () => DEFAULTS, { onLine: () => {}, onEnd: () => {}, onError: () => assert.fail('没换成系统的声音') })
+  n.start(noteScript('第一句。'), 0)
+  await tick()
+  assert.deepEqual(spoken, ['第一句。'])
+  n.stop()
+  delete g['speechSynthesis']
+})
+
+test('先合成的那句碰上断网，轮到它时再试一次，不拿旧的错当真', async () => {
+  let down = false
+  const tts = { synth: async () => { if (down) throw new Error('offline'); return { audio: new Uint8Array(1), words: [] } } }
+  const seen: number[] = []
+  const n = new Narrator(tts, () => ({ ...DEFAULTS, rate: 1 }), { onLine: (i) => seen.push(i), onEnd: () => {}, onError: () => assert.fail('网早就通了') })
+  down = true
+  const first = tts.synth
+  let calls = 0
+  tts.synth = async () => { if (calls++ === 0) return { audio: new Uint8Array(1), words: [] }; return first() }
+  n.start(noteScript('一句。二句。三句。'), 0)
+  await tick()
+  down = false
+  FakeAudio.last.finish()
+  await new Promise((r) => setTimeout(r, 300))
+  assert.deepEqual([seen, n.system], [[0, 1], false])
+  n.stop()
+})
+
+test('Edge 念不出的一句跳过去接着念，不换成系统的声音；连着三句都没声音才当成 Edge 出了问题', async () => {
+  const voiced = (audio: number) => ({ audio: new Uint8Array(audio), words: [] })
+  const spoken = fakeSpeech()
+  const sources: boolean[] = []
+  const hooks = { onLine: () => {}, onEnd: () => {}, onError: () => assert.fail(), onSource: (s: boolean) => sources.push(s) }
+  const some = new Narrator({ synth: async (t: string) => voiced(t.includes('怪') ? 0 : 1) }, () => ({ ...DEFAULTS, rate: 3 }), hooks)
+  some.start(noteScript('怪字。平常。'), 0)
+  await new Promise((r) => setTimeout(r, 300))
+  assert.deepEqual([some.cur, some.system, sources], [1, false, []])
+  some.stop()
+  const none = new Narrator({ synth: async () => voiced(0) }, () => ({ ...DEFAULTS, rate: 3 }), hooks)
+  none.start(noteScript('一句。二句。三句。四句。'), 0)
+  await new Promise((r) => setTimeout(r, 600))
+  assert.deepEqual(sources, [true])
+  assert.equal(spoken[0], '三句。')
+  none.stop()
+  delete g['speechSynthesis']
+})

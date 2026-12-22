@@ -9,7 +9,8 @@
 export function markRange(text: string, a: number, b: number): [number, number] | null {
   while (a < b && /\s/.test(text[a])) a++
   while (b > a && /\s/.test(text[b - 1])) b--
-  if (a >= b) return null
+  // 只剩标点的（那句被改没了）不记
+  if (a >= b || !/[\p{L}\p{N}]/u.test(text.slice(a, b))) return null
   for (let step = 0; step < 4; step++) {
     const s = text.slice(a, b)
     if (s.includes('\n')) return null
@@ -29,6 +30,29 @@ export function markRange(text: string, a: number, b: number): [number, number] 
     b = nb
   }
   return null
+}
+
+export interface MarkChange {
+  from: number
+  to: number
+  insert: string
+}
+
+/**
+ * 把几段（markRange 给的，按先后）标成高亮要改哪几处。挨着的两句合成一段，不留「====」；
+ * before 是第一段前面那句上回也是「记」标的：把它收尾的 == 挪到这一段后面，接成一段
+ */
+export function markChanges(text: string, spans: Array<[number, number]>, before: boolean): MarkChange[] {
+  const runs: Array<[number, number]> = []
+  for (const [a, b] of spans) {
+    const last = runs[runs.length - 1]
+    if (last && a <= last[1]) last[1] = Math.max(last[1], b)
+    else runs.push([a, b])
+  }
+  return runs.flatMap(([a, b], i) => [
+    i === 0 && before && text.slice(a - 2, a) === '==' ? { from: a - 2, to: a, insert: '' } : { from: a, to: a, insert: '==' },
+    { from: b, to: b, insert: '==' },
+  ])
 }
 
 /** 方括号、圆括号、反引号、成对的 ** 和 ~~ 都成对 */

@@ -72,3 +72,42 @@ test('几十万字的长笔记切句不慢', () => {
   assert.ok(lines.length > 10000)
   assert.ok(ms < 3000, `切了 ${Math.round(ms)} 毫秒`)
 })
+
+test('行内代码里的 %% 和 <!-- 不是注释，后面照样念', () => {
+  // 以前从这里到笔记末尾整段都当成注释，悄悄不念了
+  assert.deepEqual(said('用 `%%time` 计时。\n\n后一句。'), ['用 %%time 计时。', '后一句。'])
+  assert.equal(said('写 `<!--` 开头。\n\n后一句。').at(-1), '后一句。')
+})
+
+test('代码块里的 %% 不和外面的注释配对：注释不念，后面的正文照念', () => {
+  assert.deepEqual(said('```mermaid\n%% 说明\ngraph\n```\n正文一。\n%%藏起来的%%\n正文二。'), ['正文一。', '正文二。'])
+})
+
+test('提示框、引用、列表里的代码块也不念，出了引用就接着念', () => {
+  assert.deepEqual(said('> [!note] 标题\n> 说明。\n> ```js\n> const a = 1\n> ```\n> 结尾。\n\n正文。'), ['标题', '说明。', '结尾。', '正文。'])
+  assert.deepEqual(said('- ```js\n  const a = 1\n  ```\n- 第二项'), ['第二项'])
+  assert.deepEqual(said('> ```js\n> 没收尾\n\n正文。'), ['正文。'])
+})
+
+test('代码块收尾的反引号比开头多也算收尾；空的 YAML 不吃掉正文', () => {
+  assert.deepEqual(said('```js\nx1\n````\n正文。'), ['正文。'])
+  assert.deepEqual(said('````md\n```js\nx1\n```\n````\n正文。'), ['正文。'])
+  assert.deepEqual(said('---\n---\n正文一。\n\n---\n正文二。'), ['正文一。', '正文二。'])
+})
+
+test('只有数字、编号的一句没有自己的语言，跟着上一句的语言念（开头的跟下一句）', () => {
+  // 以前一律当英文：中文笔记里单独一行「2026」用英文音色念，「①」英文音色念不出来，Edge 什么声音都不给
+  const langs = (src: string) => noteScript(src).map((l) => l.lang)
+  assert.deepEqual(langs('第一句。\n①\n2026\nHello there.\n42'), ['zh', 'zh', 'zh', 'en', 'en'])
+  assert.deepEqual(langs('2026\n今年的事。'), ['zh', 'zh'])
+  assert.deepEqual(langs('42'), ['en'])
+})
+
+test('很多注释、公式记号、反引号的长笔记不卡', () => {
+  for (const src of ['%%a%% 字。\n'.repeat(20000), '$$ a\n'.repeat(20000), Array.from({ length: 500 }, (_, i) => '`'.repeat(i + 1)).join('a')]) {
+    const t = performance.now()
+    noteScript(src)
+    const ms = performance.now() - t
+    assert.ok(ms < 1500, `${src.slice(0, 8)}：${Math.round(ms)} 毫秒`)
+  }
+})

@@ -20,26 +20,11 @@ export function noteSection(src: string): SectionText {
     if (b > a) silent.push([a, b])
   }
 
-  // 整块跳过的：先找出来，后面按行处理时跳过这些范围
-  const blocks: Range[] = []
-  const fm = /^---\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/.exec(src)
-  if (fm) blocks.push([0, fm[0].length])
-  const blockRes = [
-    /^[ \t]*(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^[ \t]*\1[ \t]*\r?$|(?![\s\S]))/gm, // 代码块，没收尾的到文末
-    /^[ \t]*\$\$[\s\S]*?\$\$[ \t]*$/gm, // 数学块
-    /%%[\s\S]*?(?:%%|$)/g, // Obsidian 注释
-    /<!--[\s\S]*?(?:-->|$)/g, // HTML 注释
-    /^\[\^[^\]\n]+\]:.*(?:\n(?:[ \t]{2,}|\t).*)*/gm, // 脚注正文（和缩进的续行）
-  ]
-  for (const re of blockRes) {
-    for (const m of src.matchAll(re)) {
-      if (m.index !== undefined && !inside(blocks, m.index)) blocks.push([m.index, m.index + m[0].length])
-    }
-  }
+  const { blocks, code } = scan(src)
   // 用等长空白遮住注释等静默块，保留同一行其他标记的原文偏移。
   const parts: string[] = []
   let cursor = 0
-  for (const [a, b] of merge(blocks)) {
+  for (const [a, b] of blocks) {
     hush(a, b)
     parts.push(src.slice(cursor, a), src.slice(a, b).replace(/[^\r\n]/g, ' '))
     cursor = b
@@ -48,13 +33,130 @@ export function noteSection(src: string): SectionText {
   const visible = parts.join('')
 
   let lineStart = 0
+  let k = 0
   while (lineStart <= src.length) {
     let lineEnd = src.indexOf('\n', lineStart)
     if (lineEnd < 0) lineEnd = src.length
-    line(visible, lineStart, lineEnd, hush)
+    const spans: Code[] = []
+    for (; k < code.length && code[k].start < lineEnd; k++) spans.push(code[k])
+    line(visible, lineStart, lineEnd, spans, hush)
     lineStart = lineEnd + 1
   }
   return { text: src, runs: [], silent: merge(silent) }
+}
+
+/** 一处行内代码：连反引号在内的 [start, end)，两头各几个反引号 */
+interface Code {
+  start: number
+  end: number
+  ticks: number
+}
+
+// 代码块的开头：前面可以有引用的 >、列表号。反引号开的，后面那半行里不能再有反引号（那是行内代码）
+const FENCE = /^([ \t]*(?:(?:>|(?:[-*+]|\d+[.)])(?=[ \t]))[ \t]*)*)(`{3,}(?=[^`\n]*$)|~{3,})/
+const MATH = /^[ \t]*(?:>[ \t]*)*\$\$/
+
+/**
+ * 从头到尾走一遍，找出整块不念的（开头的 YAML、代码块、数学块、注释、脚注正文）和行内代码。
+ * 要一遍走下来，不能一种一种分开找：行内代码、代码块里的 %% 和 <!-- 不是注释，分开找会和外面的配错对，后面整段都不念了
+ */
+function scan(src: string): { blocks: Range[]; code: Code[] } {
+  const blocks: Range[] = []
+  const code: Code[] = []
+  const lineEndAt = (at: number) => {
+    const e = src.indexOf('\n', at)
+    return e < 0 ? src.length : e
+  }
+  const fm = /^---[ \t]*\r?\n(?:[\s\S]*?\r?\n)??(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/.exec(src)
+  let at = fm ? fm[0].length : 0
+  if (at > 0) blocks.push([0, at])
+  let mathCloses = true
+  while (at < src.length) {
+    // 这里 at 总在一行的开头
+    const end = lineEndAt(at)
+    const s = src.slice(at, end)
+    const fence = FENCE.exec(s)
+    if (fence) {
+      const to = fenceEnd(src, end, fence[2], fence[1].includes('>'), lineEndAt)
+      blocks.push([at, to])
+      at = to + 1
+      continue
+    }
+    const math = mathCloses ? MATH.exec(s) : null
+    if (math) {
+      const close = /\$\$[ \t]*\r?$/gm
+      close.lastIndex = at + math[0].length
+      const m = close.exec(src)
+      if (m) {
+        blocks.push([at, m.index + m[0].length])
+        at = lineEndAt(m.index) + 1
+        continue
+      }
+      mathCloses = false // 后面再没有收尾的了，别的 $$ 不用一个个找到文末
+    }
+    if (/^\[\^[^\]\n]+\]:/.test(s)) {
+      // 脚注正文，和缩进的续行
+      let to = end
+      while (to < src.length && /^(?:[ \t]{2}|\t)/.test(src.slice(to + 1, to + 3))) to = lineEndAt(to + 1)
+      blocks.push([at, to])
+      at = to + 1
+      continue
+    }
+    at = scanLine(src, at, end, blocks, code, lineEndAt)
+  }
+  return { blocks, code }
+}
+
+/** 代码块到哪一行为止：同一种符号、至少一样多的收尾行，没收尾的到文末；引用里的，出了引用就算完 */
+function fenceEnd(src: string, opened: number, mark: string, quoted: boolean, lineEndAt: (at: number) => number): number {
+  let end = opened
+  while (end < src.length) {
+    const from = end + 1
+    const to = lineEndAt(from)
+    const s = src.slice(from, to)
+    if (quoted && !/^[ \t]*>/.test(s)) return end
+    const close = (quoted ? /^[ \t>]*(`{3,}|~{3,})[ \t]*\r?$/ : /^[ \t]*(`{3,}|~{3,})[ \t]*\r?$/).exec(s)
+    end = to
+    if (close && close[1][0] === mark[0] && close[1].length >= mark.length) return end
+  }
+  return end
+}
+
+/** 一行里的注释和行内代码，先出现的先算。注释可以跨行，返回接着看的那一行的开头 */
+function scanLine(src: string, at: number, end: number, blocks: Range[], code: Code[], lineEndAt: (at: number) => number): number {
+  while (at < end) {
+    const s = src.slice(at, end)
+    // 每一串反引号的下一串一样长的在哪
+    const runs = Array.from(s.matchAll(/`+/g), (m) => ({ at: at + m.index, n: m[0].length, next: -1 }))
+    const later = new Map<number, number>()
+    for (let i = runs.length - 1; i >= 0; i--) {
+      runs[i].next = later.get(runs[i].n) ?? -1
+      later.set(runs[i].n, i)
+    }
+    const comment = /%%|<!--/g
+    let from = at
+    let k = 0
+    let open: RegExpExecArray | null
+    for (;;) {
+      comment.lastIndex = from - at
+      open = comment.exec(s)
+      const start = open ? at + open.index : end
+      while (k < runs.length && (runs[k].at < from || (runs[k].at < start && runs[k].next < 0))) k++
+      if (k >= runs.length || runs[k].at >= start) break
+      const close = runs[runs[k].next]
+      from = close.at + close.n
+      code.push({ start: runs[k].at, end: from, ticks: runs[k].n })
+      k = runs[k].next + 1
+    }
+    if (!open) return end + 1
+    const start = at + open.index
+    const mark = open[0] === '%%' ? '%%' : '-->'
+    const close = src.indexOf(mark, start + open[0].length)
+    at = close < 0 ? src.length : close + mark.length
+    blocks.push([start, at])
+    if (at > end) end = lineEndAt(at)
+  }
+  return end + 1
 }
 
 function inside(ranges: Range[], at: number): boolean {
@@ -73,7 +175,7 @@ function merge(ranges: Range[]): Range[] {
 }
 
 /** 一行里的标记 */
-function line(src: string, start: number, end: number, hush: (a: number, b: number) => void): void {
+function line(src: string, start: number, end: number, spans: Code[], hush: (a: number, b: number) => void): void {
   const s = src.slice(start, end)
   // 整行都不念的：分隔线、表格的对齐行
   if (/^[ \t]*([-*_])([ \t]*\1){2,}[ \t]*\r?$/.test(s) || /^[ \t]*\|?[ \t]*:?-{2,}:?[ \t]*(\|[ \t]*:?-{2,}:?[ \t]*)*\|?[ \t]*\r?$/.test(s)) {
@@ -91,12 +193,11 @@ function line(src: string, start: number, end: number, hush: (a: number, b: numb
     }
   }
   // 行内代码：念里面的字，不念反引号
-  const code: Range[] = []
-  at(/(`+)([^`\n]|[^`\n][\s\S]*?[^`\n])\1(?!`)/g, (m, a) => {
-    code.push([a, a + m[0].length])
-    hush(a, a + m[1].length)
-    hush(a + m[0].length - m[1].length, a + m[0].length)
-  })
+  for (const c of spans) {
+    hush(c.start, c.start + c.ticks)
+    hush(c.end - c.ticks, c.end)
+  }
+  const code = spans.map((c): Range => [c.start, c.end])
   const inCode = (a: number) => inside(code, a)
   const outside = (f: (m: RegExpExecArray, a: number) => void) => (m: RegExpExecArray, a: number) => {
     if (!inCode(a)) f(m, a)
@@ -139,10 +240,14 @@ export type Line = Sentence & { lang: string }
 /** 笔记原文的朗读稿 */
 export function noteScript(src: string): Line[] {
   const st = noteSection(src)
-  return splitSentences(st).map((s) => {
+  const lines = splitSentences(st).map((s) => {
     const [start, end] = tighten(st, s.start, s.end)
-    return { ...s, start, end, lang: speechLangAmong(s.text) }
+    return { ...s, start, end, lang: /\p{L}/u.test(s.text) ? speechLangAmong(s.text) : '' }
   })
+  // 只有数字、编号的（2026、①）没有自己的语言：跟着上一句，开头的跟着后面第一句
+  let lang = lines.find((l) => l.lang !== '')?.lang ?? 'en'
+  for (const l of lines) lang = l.lang ||= lang
+  return lines
 }
 
 /** 一句两头的标记（标题的 #、列表号、链接的括号）和空白不算在高亮里 */

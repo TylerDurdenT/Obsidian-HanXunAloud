@@ -3,7 +3,7 @@
 // 浏览器、Obsidian 手机版里的 WebSocket 改不了 Origin，Edge 认不出是自己的朗读扩展就拒了，所以这个插件只给桌面版。
 import WebSocket from 'ws'
 // 出错的说明写成英文短词（HTTP 403、timeout），界面上由 i18n 包一层两种语言的话，诊断里原样给出
-import { audioOf, parseHttpDate, pathOf, RouteError } from './protocol'
+import { audioOf, NoAudio, parseHttpDate, pathOf, RouteError } from './protocol'
 
 /** 一句合成好的结果：Edge 给的 MP3，和夹在中间的 audio.metadata 消息（每个字的时间，裁静音用） */
 export interface Spoken {
@@ -11,7 +11,7 @@ export interface Spoken {
   metas: string[]
 }
 
-/** 连一次、发两条消息、收到 turn.end 为止。可以换成假的，测试不联网 */
+/** 连一次、发两条消息、收到 turn.end 为止。被拒时 RouteError 的 skew 是服务器减 nowSec。可以换成假的，测试不联网 */
 export type Connect = (url: string, headers: Record<string, string>, messages: string[], nowSec: number, signal?: AbortSignal) => Promise<Spoken>
 
 /** 握手多久没回就算这一种连不上 */
@@ -48,7 +48,7 @@ export const connectWs: Connect = (url, headers, messages, nowSec, signal) =>
           audio.set(c, at)
           at += c.length
         }
-        if (n === 0) reject(new RouteError('no audio'))
+        if (n === 0) reject(new NoAudio())
         else resolve({ audio, metas })
       }
     }

@@ -16,6 +16,12 @@ export function mp3Folder(setting: string, notePath: string): string | null {
   return parts.join('/')
 }
 
+/** 文件夹里已经有的名字占没占用：不分大小写，Windows、macOS 上「Foo.mp3」和「foo.mp3」是同一个文件 */
+export function takenIn(names: string[]): (path: string) => boolean {
+  const have = new Set(names.map((n) => n.toLowerCase()))
+  return (path) => have.has(path.slice(path.lastIndexOf('/') + 1).toLowerCase())
+}
+
 /** 文件夹里没被占用的名字：「笔记.mp3」占了就「笔记 1.mp3」「笔记 2.mp3」…… */
 export function freeName(folder: string, name: string, taken: (path: string) => boolean): string {
   const dot = name.lastIndexOf('.')

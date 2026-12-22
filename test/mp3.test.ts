@@ -66,3 +66,13 @@ test('在最后一段等待合成时取消，成功和失败都不再写出或�
     assert.equal(waits, 0)
   }
 })
+
+test('Edge 念不出的那段跳过、报出跳了几段；一段都念不出才算没成', async () => {
+  const parts = [{ text: '好', voice: 'v' }, { text: 'ʃ', voice: 'v' }]
+  let skipped = -1
+  const synth = async (t: string) => ({ audio: new Uint8Array(t === '好' ? frame(5) : []), words: [] })
+  const out = await makeMp3(parts, { synth, rate: 1, onSkipped: (n) => { skipped = n } })
+  assert.equal(out.length, 144)
+  assert.equal(skipped, 1)
+  await assert.rejects(makeMp3([parts[1]], { synth, rate: 1 }), /no audio/)
+})

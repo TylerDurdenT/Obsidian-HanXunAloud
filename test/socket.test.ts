@@ -7,7 +7,7 @@ import { createServer, IncomingMessage } from 'node:http'
 import { AddressInfo } from 'node:net'
 import { WebSocketServer } from 'ws'
 import { connectWs } from '../src/edge/socket'
-import { handshakeHeaders, ORIGIN, RouteError } from '../src/edge/protocol'
+import { handshakeHeaders, NoAudio, ORIGIN, RouteError } from '../src/edge/protocol'
 
 // socket.ts 用 window.setTimeout，Node 里先补上 window
 ;(globalThis as Record<string, unknown>)['window'] = globalThis
@@ -17,7 +17,7 @@ function frame(head: string, body: number[]): Buffer {
   return Buffer.concat([Buffer.from([h.length >> 8, h.length & 255]), h, Buffer.from(body)])
 }
 
-async function fakeEdge(onUpgrade: (req: IncomingMessage) => number | null) {
+async function fakeEdge(onUpgrade: (req: IncomingMessage) => number | null, silent = false) {
   const http = createServer()
   const wss = new WebSocketServer({ noServer: true })
   const got: { origin?: string; messages: string[] } = { messages: [] }
@@ -32,6 +32,10 @@ async function fakeEdge(onUpgrade: (req: IncomingMessage) => number | null) {
       ws.on('message', (m) => {
         got.messages.push(m.toString())
         if (got.messages.length < 2) return
+        if (silent) {
+          ws.send('Path:turn.end\r\n\r\n{}')
+          return
+        }
         ws.send('Path:audio.metadata\r\n\r\n{"Metadata":[{"Type":"WordBoundary","Data":{"Offset":2000000,"Duration":3000000}}]}')
         ws.send(frame('Path:audio\r\n', [1, 2]))
         ws.send(frame('Path:audio\r\n', [3]))
@@ -92,5 +96,14 @@ test('取消导出会断开等待中的合成连接', async () => {
     await assert.rejects(connectWs(server.url, {}, [], 0, controller.signal), /cancelled/)
   } finally {
     server.close()
+  }
+})
+
+test('念完了却一点音频都没给，报的是 NoAudio，和连不上分得开', async () => {
+  const edge = await fakeEdge(() => null, true)
+  try {
+    assert.ok(await connectWs(edge.url, handshakeHeaders(), ['config', 'ssml'], 0).catch((e) => e) instanceof NoAudio)
+  } finally {
+    edge.close()
   }
 })
