@@ -81,6 +81,15 @@ export function readSettings(raw: unknown): Settings {
   }
 }
 
+/**
+ * 别的电脑改过的设置同步进来了：抄进手里这一份。不换对象，设置页、加文件夹的窗口可能正开着，
+ * 它们手里拿的是同一个，换了的话它们之后改的就落不到盘上
+ */
+export function adoptSettings(mine: Settings, theirs: Settings): void {
+  const { imageOptions, playlist } = mine
+  Object.assign(mine, theirs, { imageOptions: Object.assign(imageOptions, theirs.imageOptions), playlist: Object.assign(playlist, theirs.playlist) })
+}
+
 /** 音色名写给人看：zh-CN-XiaoxiaoNeural → Xiaoxiao (zh-CN)，zh-CN-liaoning-XiaobeiNeural → Xiaobei (zh-CN-liaoning) */
 export function voiceName(voice: string): string {
   const parts = voice.split('-')

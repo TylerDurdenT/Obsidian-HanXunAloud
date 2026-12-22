@@ -167,10 +167,11 @@ export class Plugin extends Component {
     this.app = app
   }
   async loadData(): Promise<unknown> {
-    return this.data
+    return structuredClone(this.data)
   }
   async saveData(d: unknown): Promise<void> {
-    this.data = d
+    // 真的 Obsidian 存的是那一刻写出来的字，不是同一个对象
+    this.data = structuredClone(d)
   }
   addRibbonIcon(icon: string, title: string, cb: () => void): HTMLElement {
     const el = leftRibbon().createDiv({ cls: 'side-dock-ribbon-action', attr: { 'aria-label': title, 'data-icon': icon } })

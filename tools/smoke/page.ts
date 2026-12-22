@@ -377,6 +377,42 @@ async function run(): Promise<void> {
   reading.mark()
   if (view.state.doc.toString() !== '加的字。==第一句。第二句。第三句。==') throw new Error('接着记没有接成一段：' + view.state.doc.toString())
   reading.stopAll()
+  // 念着列表时，同步软件把别的电脑改过的 data.json 换了进来：照新的来，正在念的那篇在新列表里还认得出，
+  // 之后这边再存什么，也不把别的电脑刚改的盖掉（2026-12-22）
+  const synced = plugin as unknown as {
+    data: { rate: number, inkForm: string, playlist: { items: string[] }, imageOptions: { linkStyle: string } }
+    session: { listAt: number } | null
+    read(mv: object, where: string, listAt: number, quiet: boolean): boolean
+    saveSettings(): Promise<void>
+    onExternalSettingsChange?(): Promise<void>
+  }
+  if (!synced.read(mv, 'top', 0, true)) throw new Error('没开始念列表')
+  await settle()
+  synced.data = { ...synced.data, rate: 2, inkForm: 'line', playlist: { ...synced.data.playlist, items: ['别的电脑加的.md', '作者/第一篇.md'] } }
+  await synced.onExternalSettingsChange?.()
+  if (synced.session?.listAt !== 1) throw new Error('列表换了，正在念的那篇没跟着挪')
+  if (!document.body.classList.contains('hanxun-aloud-ink-line')) throw new Error('别的电脑改的墨线没用上')
+  // 设置页是同步之前打开的，在上面改一项，两边的改动都要在
+  select('媒体链接格式', 'wiki')
+  await settle()
+  if (synced.data.rate !== 2 || synced.data.playlist.items.length !== 2 || synced.data.imageOptions.linkStyle !== 'wiki') {
+    throw new Error('别的电脑刚改的设置被盖掉了：' + JSON.stringify(synced.data))
+  }
+  // 同步到一半，文件是空的、读不出来：手里的设置照旧
+  const whole = synced.data
+  synced.data = null as never
+  await synced.onExternalSettingsChange?.()
+  await synced.saveSettings()
+  if (synced.data.rate !== 2 || synced.data.playlist.items.length !== 2) throw new Error('读到空的 data.json，把设置冲成了默认的')
+  // 读文件的那一会儿这边正好也改了：这边刚写进去的算数
+  synced.data = { ...whole, rate: 1.5 }
+  const reload = synced.onExternalSettingsChange?.()
+  select('媒体链接格式', 'markdown')
+  await reload
+  await settle()
+  await synced.saveSettings()
+  if (synced.data.imageOptions.linkStyle !== 'markdown') throw new Error('重读设置时把这边刚改的冲掉了')
+  reading.stopAll()
   settings.remove()
   view.destroy()
   plugin.onunload()

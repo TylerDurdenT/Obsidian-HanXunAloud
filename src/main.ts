@@ -17,7 +17,7 @@ import { t } from './i18n'
 import { NoteImages } from './images/note-images'
 import { PreviewHighlight } from './preview/highlight'
 import { Line, noteScript } from './script/markdown'
-import { readSettings, Settings } from './settings'
+import { adoptSettings, readSettings, Settings } from './settings'
 import { Narrator } from './speak/narrator'
 import { GLYPH_PATH, ICON_ID, ICON_SVG } from './ui/icon'
 import { PlayBar } from './ui/playbar'
@@ -397,8 +397,44 @@ export default class HanXunAloud extends Plugin {
     this.clearMedia()
   }
 
+  /** 存过几回，和最近一回存完没有：重读 data.json 时看这边是不是正好也在改 */
+  private saves = 0
+  private saving: Promise<void> = Promise.resolve()
+
   async saveSettings(): Promise<void> {
-    await this.saveData(this.prefs)
+    this.saves++
+    this.saving = this.saveData(this.prefs)
+    await this.saving
+  }
+
+  /**
+   * 同步软件把别的电脑改过的 data.json 换了进来（Obsidian 看到文件变了会叫这里）：照新的来。
+   * 不重读的话，这边下次存设置（换语速、列表念到下一篇）会拿自己记着的整份盖掉别的电脑刚改的。
+   * 正在念的那句接着念；念着列表的，按路径在新列表里认出这一篇，念完接新列表里它的下一篇
+   */
+  async onExternalSettingsChange(): Promise<void> {
+    const saves = this.saves
+    await this.saving.catch(() => undefined)
+    let raw: unknown
+    try {
+      raw = await this.loadData()
+    } catch (e) {
+      // 同步到一半读不出来：手里的照旧，写完整了 Obsidian 还会再叫一次
+      console.warn('[hanxun-aloud] data.json', e)
+      return
+    }
+    // 空的也当没写完；读的这一会儿这边又存过，盘上已经是这边刚写的那份了
+    if (!raw || typeof raw !== 'object' || saves !== this.saves) return
+    const s = this.session
+    const list = this.prefs.playlist
+    const playing = s && s.listAt >= 0 ? list.items[s.listAt] : null
+    const { rate, voiceZh, voiceEn, inkForm } = this.prefs
+    adoptSettings(this.prefs, readSettings(raw))
+    if (s && playing !== null) s.listAt = list.items.indexOf(playing)
+    if (this.prefs.rate !== rate || this.prefs.voiceZh !== voiceZh || this.prefs.voiceEn !== voiceEn) this.narrator.refresh()
+    if (this.prefs.inkForm !== inkForm) this.applyInk()
+    for (const f of this.listWatchers) f()
+    this.refreshUi()
   }
 
   /** 语速改了（播放条、设置页）：存下来，后面先合成好的几句按新的重来 */
