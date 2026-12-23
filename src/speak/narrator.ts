@@ -6,6 +6,7 @@
 // 系统一个声音都没有（有的 Linux）才停下报错。
 import { levelOf, Span } from '../../vendor/hanxunreader/shared/tts/Audio'
 import { Fallback } from '../../vendor/hanxunreader/shared/tts/Fallback'
+import { sayable } from '../../vendor/hanxunreader/shared/tts/Sayable'
 import { DEFAULT_GAP, gapAfter, voiceFor } from '../../vendor/hanxunreader/shared/tts/Voices'
 import { levelAt, smoothLevel } from '../../vendor/hanxunreader/contracts/src/level'
 import type { Voiced } from '../edge/edge'
@@ -197,7 +198,7 @@ export class Narrator {
     if (!p) {
       const s = this.settings()
       const line = this.lines[i]
-      p = this.tts.synth(line.text, voiceOf(line, s), splitRate(s.rate).edge)
+      p = this.tts.synth(sayable(line.text), voiceOf(line, s), splitRate(s.rate).edge)
       const made = p
       this.made.set(i, made)
       // 先合成的那几句出错时扔掉，轮到它再试一次：网断一下又好了，不该拿那时候的错换成系统的声音
@@ -278,7 +279,7 @@ export class Narrator {
     const line = this.lines[i]
     if (this.fallback.shouldProbe(false)) {
       const s = this.settings()
-      this.tts.synth(line.text, voiceOf(line, s), splitRate(s.rate).edge).then(
+      this.tts.synth(sayable(line.text), voiceOf(line, s), splitRate(s.rate).edge).then(
         (v) => {
           if (run === this.run && this.fallback.probed(v.audio.length > 0)) this.hooks.onSource?.(false, '')
         },
@@ -287,7 +288,7 @@ export class Narrator {
     }
     this.system = true
     this.smooth = []
-    const u = new SpeechSynthesisUtterance(line.text)
+    const u = new SpeechSynthesisUtterance(sayable(line.text))
     u.lang = bcp47(line.lang)
     u.rate = Math.max(0.1, Math.min(10, this.settings().rate))
     const done = () => {

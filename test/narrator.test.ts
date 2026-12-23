@@ -57,6 +57,16 @@ test('一句句念，只往前合成两句，中英文各用各的音色，念�
   assert.ok(ended)
 })
 
+test('一长串下划线收拾短了再送去合成', async () => {
+  const asked: string[] = []
+  const tts = { synth: async (text: string) => { asked.push(text); return { audio: new Uint8Array(1), words: [] } } }
+  const n = new Narrator(tts, () => DEFAULTS, { onLine: () => {}, onEnd: () => {}, onError: () => assert.fail() })
+  n.start(noteScript('姓名：＿＿＿＿＿＿＿＿'), 0)
+  await tick()
+  assert.deepEqual(asked, ['姓名：＿'])
+  n.stop()
+})
+
 test('跳句：上一句、下一句、点进度条，都落在这一次读的范围里；暂停着跳也接着念', async () => {
   const tts = { synth: async () => ({ audio: new Uint8Array(1), words: [] }) }
   const seen: number[] = []

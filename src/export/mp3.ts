@@ -4,6 +4,7 @@
 // 一段一次请求，比朗读时一句一请求少五到十倍；每段失败等 2、5、15 秒各重试一次；
 // 每段在 EdgeTts.synth 里已经按字的时间裁过前后的静音。MP3 本来就是一帧帧独立的，去掉每段开头的 ID3、首尾相接就是一个文件，不用任何音频库。
 import { framesOf } from '../../vendor/hanxunreader/shared/tts/Audio'
+import { sayable } from '../../vendor/hanxunreader/shared/tts/Sayable'
 import type { Voiced } from '../edge/edge'
 import type { Line } from '../script/markdown'
 import type { Settings } from '../settings'
@@ -25,7 +26,7 @@ export interface Part {
 export function planParts(lines: Line[], s: Settings): Part[] {
   const out: Part[] = []
   for (const l of lines) {
-    const text = l.text.trim()
+    const text = sayable(l.text.trim())
     if (text === '') continue
     const voice = voiceOf(l, s)
     const last = out[out.length - 1]

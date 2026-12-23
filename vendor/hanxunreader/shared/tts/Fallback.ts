@@ -9,6 +9,8 @@ export const PROBE_EVERY: number = 10;
 export const EDGE_ROUNDS: number = 2;
 /** 两圈之间歇多久（毫秒） */
 export const ROUND_PAUSE_MS: number = 1000;
+/** Edge 连上了却连着这么多句没给声音，才当成它出了毛病；一两句的是念不出那几个字，跳过去就行 */
+export const MUTE_MAX: number = 3;
 
 /** 一次朗读里 Edge 和系统朗读之间怎么换 */
 export class Fallback {
@@ -16,10 +18,12 @@ export class Fallback {
   fellBack: boolean = false;
   private since: number = 0;
   private probing: boolean = false;
+  private mutes: number = 0;
 
   /** 开始一次新的朗读 */
   reset(): void {
     this.fellBack = false;
+    this.mutes = 0;
     this.since = 0;
     this.probing = false;
   }
@@ -28,6 +32,21 @@ export class Fallback {
   fell(): void {
     this.fellBack = true;
     this.since = 0;
+    this.mutes = 0;
+  }
+
+  /**
+   * Edge 连上了、读完了，这一句却一点声音都没给（音标、没有音色的文字、单独一个符号）。
+   * 返回 false 时跳过这一句接着用 Edge；连着 MUTE_MAX 句都这样返回 true，调用的一方换成系统朗读
+   */
+  muted(): boolean {
+    this.mutes++;
+    return this.mutes >= MUTE_MAX;
+  }
+
+  /** Edge 念出来一句 */
+  spoke(): void {
+    this.mutes = 0;
   }
 
   /**

@@ -4,7 +4,7 @@
 import type { Sentence } from './types.js'
 import type { SectionText } from './text.js'
 
-export const SPLITTER = 2
+export const SPLITTER = 3
 
 /** 一句最长多少个 UTF-16 字。太长的句子合成慢、出错重来代价大，在逗号处再切。 */
 export const MAX_SENTENCE = 200
@@ -15,6 +15,9 @@ const CLOSERS = '”’」』）)》〉"\'】﹂﹄︶︸︼︾'
 const SOFT_BREAK = '，、,；;：:\u3000 ︐︑︔︓'
 // 这些词后面的句点不算句末
 const ABBR = new Set(['mr', 'mrs', 'ms', 'dr', 'st', 'prof', 'sr', 'jr', 'vs', 'etc', 'no', 'vol', 'p', 'pp', 'cf', 'e.g', 'i.e'])
+
+// 网址，到最后一个字母、数字、斜杠这类字为止；末尾的「?」「.」是句子的，不算进来
+const URL_IN_TEXT = /(?:https?:\/\/|\bwww\.)[!#-;=?-~]*[A-Za-z0-9/=&#_%+~-]/gi
 
 const isSpace = (c: string | undefined) => c === undefined || /\s/.test(c)
 const isHigh = (code: number) => code >= 0xd800 && code <= 0xdbff
@@ -35,10 +38,16 @@ function periodEnds(text: string, i: number): boolean {
 /** [from, to) 里句子结束的位置（不含），按出现顺序 */
 function ends(text: string, from: number, to: number): number[] {
   const out: number[] = []
+  const urls = [...text.slice(from, to).matchAll(URL_IN_TEXT)].map(m => [from + m.index, from + m.index + m[0].length] as const)
+  let u = 0
   let i = from
   while (i < to) {
     const c = text[i]!
-    if (CJK_END.includes(c) || (c === '.' && periodEnds(text, i))) {
+    while (u < urls.length && urls[u]![1] <= i) u++
+    if (u < urls.length && urls[u]![0] <= i) {
+      // 网址里的「?」「!」不断句，断了后半截参数会单独念出来
+      i = urls[u]![1]
+    } else if (CJK_END.includes(c) || (c === '.' && periodEnds(text, i))) {
       let j = i + 1
       while (j < to && (CJK_END.includes(text[j]!) || text[j] === '.' || CLOSERS.includes(text[j]!))) j++
       out.push(j)

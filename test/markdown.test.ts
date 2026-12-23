@@ -111,3 +111,10 @@ test('很多注释、公式记号、反引号的长笔记不卡', () => {
     assert.ok(ms < 1500, `${src.slice(0, 8)}：${Math.round(ms)} 毫秒`)
   }
 })
+
+test('转义用的反斜线不念（剪藏来的填空是一串 \\_），路径里的、行内代码里的照念', () => {
+  const say = (t: string) => noteScript(t).map((l) => l.text)
+  assert.deepEqual(say('姓名：\\_\\_\\_\\_\\_\\_ 日期'), ['姓名： 日期'])
+  assert.deepEqual(say('第3\\-5页'), ['第3-5页'])
+  assert.deepEqual(say('在 C:\\Users 里，写成 `a\\_b`'), ['在 C:\\Users 里，写成 a\\_b'])
+})

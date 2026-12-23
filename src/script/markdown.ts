@@ -228,6 +228,8 @@ function line(src: string, start: number, end: number, spans: Code[], hush: (a: 
   at(/(?<=^|[\s(（，。,])#[\p{L}\p{N}_/-]*[\p{L}_/-][\p{L}\p{N}_/-]*/gu, outside((m, a) => hush(a, a + m[0].length)))
   at(/[ \t]\^[A-Za-z0-9-]+[ \t]*\r?$/g, (m, a) => hush(a, a + m[0].length))
   at(/<\/?[A-Za-z][^<>\n]*>/g, outside((m, a) => hush(a, a + m[0].length)))
+  // 转义用的反斜线（\_\_\_、1\.）不显示，念出来是一连串「反斜线」。网页剪藏进来的填空常是这样
+  at(/\\(?=[!-/:-@[-`{-~])/g, outside((m, a) => hush(a, a + 1)))
   // 加粗、斜体、删除线、高亮的符号；下划线只算贴着词边的，snake_case 里的不动
   at(/\*+|~~|==|(?<![\p{L}\p{N}])_+|_+(?![\p{L}\p{N}])/gu, outside((m, a) => hush(a, a + m[0].length)))
   // 表格的竖线

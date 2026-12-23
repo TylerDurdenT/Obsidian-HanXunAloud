@@ -25,6 +25,11 @@ test('同一个音色的句子拼成一段，换语言就换段，满了换段',
   assert.ok(long.length > 1 && long.every((p) => p.text.length <= MP3_CHUNK))
 })
 
+test('一长串下划线、表情只念一声，念不出的单位换成普通写法（朗读和存 MP3 一样）', () => {
+  const parts = planParts(noteScript('姓名：＿＿＿＿＿＿＿＿ 日期：////////。好的😂😂😂😂😂。重5㎏。'), DEFAULTS)
+  assert.deepEqual(parts.map((p) => p.text), ['姓名：＿ 日期：/。\n好的😂。\n重5kg。'])
+})
+
 test('接起来：去掉每段的 ID3，帧首尾相接', () => {
   const a = new Uint8Array([...id3, ...frame(1), ...frame(2)])
   const b = new Uint8Array([...id3, ...frame(3)])

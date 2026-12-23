@@ -20,7 +20,7 @@ Read your Obsidian notes aloud with Microsoft Edge's free neural voices. The sen
 - **Save as MP3**: the selection or the whole note becomes one MP3 in the note's attachment folder, or a folder you set (`./audio` puts it next to the note), and you can insert it into the note, open it, or show it in its folder with one click. Long notes are synthesized in parts of about 1,200 characters, failed parts are retried, and you're asked first if it's over 20,000 characters.
 - **A reading queue**, like a music playlist. Right-click a folder in the file explorer and choose “Add folder to reading queue…” to queue every note in it, ordered by created time, modified time or file name (oldest or newest first, with or without subfolders), or right-click notes to add them. When a note ends, the next one opens in its own tab and is read from the top, so the note you're writing stays put. The queue lives in the right sidebar (the list button on the bar opens it): click a note to play from it, drag to reorder, remove what you don't want. The bar gets previous/next section buttons (the note's top two heading levels) and a next-note button; at the last section, “next section” moves on to the next note. While you play the queue, your keyboard's previous/next track keys skip notes.
 - **Keeps going if Edge drops**: it switches to your system's voice, tells you, retries Edge every ten sentences, and switches back when Edge answers.
-- **Reads what you'd read**: skips frontmatter, code blocks, comments, embeds, URLs, footnote markers, tags and Markdown symbols. Link text, `[[note|alias]]` aliases and inline code are read.
+- **Reads what you'd read**: skips frontmatter, code blocks, comments, embeds, URLs, footnote markers, tags and Markdown symbols. Link text, `[[note|alias]]` aliases and inline code are read. A long row of the same symbol or emoji is said once, not twenty times.
 - **A voice per sentence**: Chinese sentences use Xiaoxiao, English ones Ana (change both in settings). About fifty other languages use Edge's default voice for that language.
 - **Natural pacing**: Edge pads every sentence with about a second of silence. HanXun Aloud trims it using Edge's word timings, then pauses briefly according to the punctuation.
 - Pause, resume and skip sentences from the bar, the status bar, commands (bind your own hotkeys) or your keyboard's media keys.
@@ -77,7 +77,7 @@ License: AGPL-3.0-or-later.
 - **存成 MP3**：选中的字或整篇存成一个 MP3，放进这篇笔记的附件文件夹，或者设置里填的文件夹（`./听书` 放在笔记旁边），存好了点一下就能插入到笔记、打开听，或者在文件夹里找到它。长的按每段约 1200 字合成、失败的段自动重试，两万字以上先问一句。
 - **朗读列表**，像听歌的播放列表。在文件列表里右键一个文件夹，选「把文件夹加入朗读列表…」，里面的笔记按创建时间、修改时间或文件名排好（从早到晚或从晚到早，含不含子文件夹自己选）一起加进来；右键笔记也能加。一篇念完，下一篇在它自己的标签页里打开、从头念，不换掉你正在写的那一页。列表在右边栏（播放条上那颗列表按钮点开）：点一篇从它念起，拖着改顺序，不要的移出去。播放条上多了上一章、下一章（这篇最大的两级标题）和下一篇；念到最后一章再按下一章，就接着念列表里的下一篇。念列表时，键盘上的上一首、下一首是上一篇、下一篇。
 - **Edge 断了也不停**：换成系统的声音接着念、告诉你一声，每十句试一次 Edge，通了换回来。
-- **念该念的**：跳过开头的 YAML、代码块、注释、嵌入、网址、脚注号、标签和 Markdown 的符号；念链接的字、`[[笔记|别名]]` 的别名、行内代码。
+- **念该念的**：跳过开头的 YAML、代码块、注释、嵌入、网址、脚注号、标签和 Markdown 的符号；念链接的字、`[[笔记|别名]]` 的别名、行内代码。一长串一样的符号、表情只念一声。
 - **一句一个音色**：中文默认晓晓，英文默认 Ana（设置里能换），另外五十来种语言用 Edge 给那种语言的默认音色。
 - **停顿自然**：Edge 每句前后自带约一秒的静音，汉埙朗读按 Edge 报的每个字的时间裁掉，再按句末的标点停一下。
 - 播放条、状态栏、命令（快捷键自己绑）、键盘上的媒体键都能暂停、接着读、跳句。
