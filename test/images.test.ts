@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { TFile, Vault } from 'obsidian'
 import { imageSource, mediaExtension, imageFolder, imageName, imageExtension, ImageStorage, markdownImageUrl, remoteImages, replaceImageUrl, sniffImage, imageReferences } from '../src/images/storage'
+import { mediaTitle, urlFileName } from '../src/images/title'
 import { excludedImageNote } from '../src/images/preferences'
 import { readSettings } from '../src/settings'
 
@@ -115,7 +116,7 @@ test('设置升级保留现有存放路径与压缩，新增选项可以独立�
 
 test('文件名模板用原名、笔记名、日期和哈希，过滤不合法的字符', () => {
   const date = new Date(2026, 11, 10)
-  assert.equal(imageName('${notename}-${date}-${originalname}-${hash}', 'jpg', '123', 'Notes/A.md', 'x?.png', date),
+  assert.equal(imageName('${notename}-${date}-${originalname}-${hash}', 'jpg', '123', 'Notes/A.md', 'x?.png', '', date),
     'A-20261210-x--123.jpg')
   assert.equal(imageName('CON', 'png', '123', 'A.md', 'a.png'), '_CON.png')
 })
@@ -179,15 +180,51 @@ test('图片功能有总开关，默认关；之前打开过自动处理的旧�
   assert.equal(readSettings({ imageOptions: { contextMenu: true } }).imageTools, false)
 })
 
-test('默认文件名是「笔记名-原图名」，乱码的原名换成 image', () => {
+test('默认文件名是「笔记名-说明」：先用图注，再用像样的原名，都没有就只剩笔记名', () => {
   const template = readSettings({}).imageOptions.fileName
-  assert.equal(imageName(template, 'png', '123', '简牍/摘录.md', '流程图.png'), '摘录-流程图.png')
-  assert.equal(imageName(template, 'png', '123', '摘录.md', 'image.png'), '摘录-image.png')
-  assert.equal(imageName(template, 'jpg', '123', '摘录.md', '3f2a9c8e1b7d4e6f0a1b2c3d4e5f6a7b.jpg'), '摘录-image.jpg')
-  assert.equal(imageName(template, 'jpg', '123', '摘录.md', '0b7e1c2a-9f3d-4e8b-a1c5-6d2f8e9a0b1c.jpg'), '摘录-image.jpg')
-  assert.equal(imageName(template, 'jpg', '123', '摘录.md', 'FvX3k9Qz8LmP2aB7cD1eR4tY.jpg'), '摘录-image.jpg')
-  assert.equal(imageName(template, 'jpg', '123', '摘录.md', 'screenshot_2024_10_01_meeting.jpg'), '摘录-screenshot_2024_10_01_meeting.jpg')
-  assert.equal(imageName('${hash}', 'png', '123', '摘录.md', 'a.png'), '123.png')
+  const name = (original: string, caption = '') => imageName(template, 'png', '123', '简牍/摘录.md', original, caption)
+  assert.equal(name('a1b2.png', '汉简出土位置'), '摘录-汉简出土位置.png')
+  assert.equal(name('流程图.png'), '摘录-流程图.png')
+  assert.equal(name('流程图.png', '300'), '摘录-流程图.png') // Obsidian 的图片宽度不是图注
+  assert.equal(name('流程图.png', '出土位置|300x200'), '摘录-出土位置.png')
+  assert.equal(name('流程图.png', 'Image'), '摘录-流程图.png')
+  assert.equal(name('流程图.png', '流程图.png'), '摘录-流程图.png')
+  assert.equal(name('image.png'), '摘录.png')
+  assert.equal(name('image.png', 'https://example.org/a/b.png'), '摘录.png')
+  assert.equal(name('a.png', '图 [1] #甲|乙^丙'), '摘录-图 1 甲 乙 丙.png') // 这几个符号会让双链断掉
+  assert.equal(name('a.png', '第一行\n第二行'), '摘录-第一行 第二行.png')
+  assert.equal(Array.from(name('a.png', '很'.repeat(300))).length, '摘录-.png'.length + 40)
+  // 从别的目录再收一次，不叠两遍笔记名
+  assert.equal(name('摘录-流程图.png'), '摘录-流程图.png')
+  assert.equal(name('摘录 1.png'), '摘录.png')
+  // 只写 ${title} 的，没有说明时也不退回哈希
+  assert.equal(imageName('${title}', 'png', '123', '摘录.md', 'image.png'), '摘录.png')
+  assert.equal(imageName('${title}_${date}', 'png', '123', '摘录.md', 'image.png', '', new Date(2026, 11, 29)), '20261229.png')
+  // 自己写了别的模板的不受影响
+  assert.equal(imageName('${hash}', 'png', '123', '摘录.md', 'a.png', '图注'), '123.png')
+  assert.equal(imageName('${originalname}', 'png', '123', '摘录.md', 'image.png', '图注'), 'image.png')
+})
+
+test('认不出的原名不留：哈希、UUID、随机串、纯数字、image 这类', () => {
+  for (const junk of [
+    '3f2a9c8e1b7d4e6f0a1b2c3d4e5f6a7b.jpg', '0b7e1c2a-9f3d-4e8b-a1c5-6d2f8e9a0b1c.jpg', 'FvX3k9Qz8LmP2aB7cD1eR4tY.jpg',
+    'v2-5e1f0c9a7b3d4e2f8a6c1b0d9e7f3a52_r.jpg', 'GxYz12abCdEfGhI.jpg', '006y8mN6ly1g8a9b2c3d4j30u00u0abc.jpg',
+    '640', '0', '1700000000000.png', 'image 3.png', 'image(1).png', 'img_01.png', 'IMG_2034.JPG', 'unnamed.jpg', '图片1.png',
+    'Pasted image 20261229143012.png', '',
+  ]) assert.equal(mediaTitle(junk), '', junk)
+  for (const [raw, good] of [
+    ['流程图.png', '流程图'], ['screenshot_2024_10_01_meeting.jpg', 'screenshot_2024_10_01_meeting'],
+    ['微信图片_20261229143012.png', '微信图片_20261229143012'], ['iPhone15ProMax.jpg', 'iPhone15ProMax'],
+    ['hero-banner.3f2a9c1b.png', 'hero-banner'], ['internationalization.svg', 'internationalization'],
+    ['Fig. 2 Overview', 'Fig. 2 Overview'], ['v1.2 架构', 'v1.2 架构'], ['Q3 report.png', 'Q3 report'],
+  ]) assert.equal(mediaTitle(raw), good)
+})
+
+test('设置里存着上一版默认名的自动换成新默认，自己写的模板不动', () => {
+  const saved = (fileName: string) => readSettings({ imageOptions: { fileName } }).imageOptions.fileName
+  assert.equal(saved('${notename}-${originalname}'), '${notename}-${title}')
+  assert.equal(saved('${hash}'), '${hash}')
+  assert.equal(saved('${date}-${originalname}'), '${date}-${originalname}')
 })
 
 test('媒体开关只认布尔值，按文件类型分别处理音频和视频', () => {
@@ -212,4 +249,11 @@ test('仅为网络图片保留原网址，再次本地化跳过注释', () => {
   assert.equal(imageSource('data:image/png;base64,AQID', 'png', true), '')
   assert.equal(imageSource('https://example.org/x.mp4', 'mp4', true), '')
   assert.equal(imageSource('local.jpg', 'jpg', true), '')
+})
+
+test('从网址取原名：去掉参数、解开编码，内嵌图片没有名字', () => {
+  assert.equal(urlFileName('https://example.org/a/%E6%B5%81%E7%A8%8B%E5%9B%BE.png?x=1#y'), '流程图.png')
+  assert.equal(urlFileName('https://example.org/100%25%zz.png'), '100%%zz.png')
+  assert.equal(urlFileName('data:image/png;base64,AQID'), '')
+  assert.equal(urlFileName('/relative.png'), '')
 })

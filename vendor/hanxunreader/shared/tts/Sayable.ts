@@ -7,6 +7,8 @@
 
 /** 同一个符号连着出现这么多次就只念一声；两个的（C++、**、==、//）照念 */
 const SYMBOL_RUN: number = 3;
+/** 隔着别的符号的几格填空（__ / __ / ____）照着念，多过这么多格的是花边 */
+const FORM_MAX: number = 8;
 /** 一处最多念几个不一样的表情 */
 const EMOJI_MAX: number = 3;
 /** 同一个字连着最多念几个（哈哈哈……） */
@@ -49,6 +51,10 @@ function spokenSymbol(cp: number): boolean {
 
 function isAsciiWord(c: string): boolean {
   return /^[A-Za-z0-9]$/.test(c);
+}
+
+function isBlank(c: string): boolean {
+  return c === '_' || c === '＿';
 }
 
 /** 从 i 起这个表情有多长：变体记号、肤色、用零宽连字拼起来的一家人、两个字母拼的国旗都算一个 */
@@ -170,11 +176,23 @@ class Stretch {
       }
     }
     const count: Map<string, number> = new Map<string, number>();
+    // 几处填空：下划线之间隔着别的符号才算另一处，只隔着空格的是同一处
+    let blanks = 0;
+    let before = '';
     for (let k = 0; k < spoken; k++) {
-      count.set(parts[k], (count.get(parts[k]) ?? 0) + 1);
+      const p = parts[k];
+      count.set(p, (count.get(p) ?? 0) + 1);
+      if (p.trim() !== '') {
+        blanks += isBlank(p) && !isBlank(before) ? 1 : 0;
+        before = p;
+      }
     }
     // 下划线两条就是填空，也只念一声；挨着英文字母的是代码里的名字（__init__），照念
-    const inName = (from > 0 && isAsciiWord(text.charAt(from - 1))) || (this.end < text.length && isAsciiWord(text.charAt(this.end)));
+    const inName = spoken > 0 && ((from > 0 && isBlank(parts[0]) && isAsciiWord(text.charAt(from - 1))) ||
+      (this.end < text.length && isBlank(parts[spoken - 1]) && isAsciiWord(text.charAt(this.end))));
+    // 日期 __ / __ / ____、算式 ____ + ____ = ____：每格都念，中间的符号也念，只并挨着的
+    const form = !inName && blanks > 1 && blanks <= FORM_MAX;
+    before = '';
     const seen: Set<string> = new Set<string>();
     let faces = 0;
     // 不出声的跟着后面那个走：后面的并掉了，它也不要
@@ -182,8 +200,11 @@ class Stretch {
     for (let k = 0; k < spoken; k++) {
       const p = parts[k];
       const cp = p.codePointAt(0) as number;
-      const again = seen.has(p);
+      const again = form ? p === before : seen.has(p);
       seen.add(p);
+      if (p.trim() !== '') {
+        before = p;
+      }
       if (!spokenSymbol(cp)) {
         quiet += p;
         continue;
@@ -193,8 +214,8 @@ class Stretch {
         dropped = again || faces >= EMOJI_MAX;
         faces += dropped ? 0 : 1;
       } else {
-        const blank = (p === '_' || p === '＿') && !inName;
-        dropped = again && (count.get(p) as number) >= (blank ? 2 : SYMBOL_RUN);
+        const always = form || (isBlank(p) && !inName);
+        dropped = again && (always || (count.get(p) as number) >= SYMBOL_RUN);
       }
       if (!dropped) {
         this.said += quiet + p;

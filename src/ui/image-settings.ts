@@ -2,6 +2,8 @@
 import { Setting } from 'obsidian'
 import { t } from '../i18n'
 import type { Key } from '../i18n'
+import { LIGHTBOX_MODES } from '../images/interact-logic'
+import type { ImageInteractOptions } from '../images/interact-logic'
 import { DEFAULT_IMAGE_OPTIONS, IMAGE_DESTINATIONS, IMAGE_LINK_STYLES } from '../images/preferences'
 import type { ImageOptions } from '../images/preferences'
 import { DEFAULT_IMAGE_FOLDER, imageFolder } from '../images/storage'
@@ -10,6 +12,7 @@ import { folderSuggest } from './folder-suggest'
 
 const DESTINATION_NAMES = { note: 'imageDestinationNote', vault: 'imageDestinationVault', obsidian: 'imageDestinationObsidian' } as const
 const LINK_NAMES = { preserve: 'imageLinkPreserve', wiki: 'imageLinkWiki', markdown: 'imageLinkMarkdown' } as const
+const LIGHTBOX_NAMES = { default: 'lightboxDefault', 'double-click': 'lightboxDoubleClick', disabled: 'lightboxDisabled' } as const
 
 export function imageSettings(container: HTMLElement, p: HanXunAloud): void {
   let el = container
@@ -28,6 +31,7 @@ export function imageSettings(container: HTMLElement, p: HanXunAloud): void {
     p.prefs.imageTools = enabled
     details?.toggle(enabled)
     await p.saveSettings()
+    p.applyImageInteract()
   })
   details = container.createDiv()
   details.toggle(p.prefs.imageTools)
@@ -122,4 +126,29 @@ export function imageSettings(container: HTMLElement, p: HanXunAloud): void {
       if (Number.isSafeInteger(kb) && kb >= 0) await set('compressMinKb', kb)
     })
   })
+
+  // 和本地化各管各的：不用打开「启用媒体本地化」，但和别的图片功能一样收在总开关下面
+  const interact = p.prefs.imageInteract
+  const setInteract = async <K extends keyof ImageInteractOptions>(key: K, value: ImageInteractOptions[K]): Promise<void> => {
+    interact[key] = value
+    await p.saveSettings()
+    p.applyImageInteract()
+  }
+  new Setting(el).setName(t('setImageInteract')).setHeading()
+  const addInteractToggle = (name: Key, desc: Key, value: boolean, change: (v: boolean) => Promise<void>): void => {
+    new Setting(el).setName(t(name)).setDesc(t(desc)).addToggle((tg) => tg.setValue(value).onChange(change))
+  }
+  addInteractToggle('setImageRevealClick', 'setImageRevealClickDesc', interact.revealOnClick, (v) => setInteract('revealOnClick', v))
+  addInteractToggle('setImageRevealCursor', 'setImageRevealCursorDesc', interact.revealOnCursor, (v) => setInteract('revealOnCursor', v))
+  new Setting(el).setName(t('setImageLightbox')).setDesc(t('setImageLightboxDesc')).addDropdown((d) => {
+    for (const mode of LIGHTBOX_MODES) d.addOption(mode, t(LIGHTBOX_NAMES[mode]))
+    d.setValue(interact.lightbox).onChange(async (value) => {
+      const mode = LIGHTBOX_MODES.find((candidate) => candidate === value)
+      if (mode !== undefined) await setInteract('lightbox', mode)
+    })
+  })
+  addInteractToggle('setImageBlockResize', 'setImageBlockResizeDesc', interact.blockResize, (v) => setInteract('blockResize', v))
+  addInteractToggle('setImageLinkMenu', 'setImageLinkMenuDesc', interact.imageLinkMenu, (v) => setInteract('imageLinkMenu', v))
+  addInteractToggle('setImageLightboxActions', 'setImageLightboxActionsDesc', interact.lightboxActions, (v) => setInteract('lightboxActions', v))
+  addInteractToggle('setFixVideoClicks', 'setFixVideoClicksDesc', interact.fixVideoClicks, (v) => setInteract('fixVideoClicks', v))
 }

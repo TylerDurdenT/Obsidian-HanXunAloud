@@ -14,6 +14,7 @@ import { snippet } from './export/name'
 import { freeName, mp3Folder, takenIn } from './export/place'
 import { Cancelled, charsOf, estimateSecs, makeMp3, MP3_LONG, planParts } from './export/mp3'
 import { t } from './i18n'
+import { ImageInteractions } from './images/image-interact'
 import { NoteImages } from './images/note-images'
 import { PreviewHighlight } from './preview/highlight'
 import { Line, noteScript } from './script/markdown'
@@ -62,6 +63,7 @@ export default class HanXunAloud extends Plugin {
   edge!: EdgeTts
   private narrator!: Narrator
   private bar!: PlayBar
+  private imageInteract!: ImageInteractions
   private readonly preview = new PreviewHighlight()
   private session: Session | null = null
   private status!: HTMLElement
@@ -172,11 +174,17 @@ export default class HanXunAloud extends Plugin {
     // 墨线的样子挂在 body 的类上：主窗口现在就挂；拖出去的独立窗口等 Obsidian 把标签页都摆好了再挂，以后新开的跟着挂。
     // 不在 onload 里一个个去翻标签页：Obsidian 刚启动时标签页还没摆好，翻到没准备好的就抛错，整个插件装不上
     this.markBody(this.ribbon.doc.body)
+    this.imageInteract = new ImageInteractions(this)
+    this.imageInteract.attachDocument(this.ribbon.doc)
     this.app.workspace.onLayoutReady(() => {
       this.applyInk()
+      this.applyImageInteract()
       this.greet()
     })
-    this.registerEvent(this.app.workspace.on('window-open', (w) => this.markBody(w.doc.body)))
+    this.registerEvent(this.app.workspace.on('window-open', (w) => {
+      this.markBody(w.doc.body)
+      this.imageInteract.attachDocument(w.doc)
+    }))
     this.addCommand({ id: 'read', name: t('cmdRead'), callback: () => this.readActive('cursor') })
     this.addCommand({ id: 'read-note', name: t('cmdReadAll'), callback: () => this.readActive('top') })
     this.addCommand({ id: 'pause', name: t('cmdPause'), checkCallback: (c) => this.whenReading(c, () => this.togglePause()) })
@@ -203,6 +211,7 @@ export default class HanXunAloud extends Plugin {
     this.registerEvent(this.app.workspace.on('editor-menu', (menu, editor, info) => {
       this.fillMenu(menu, editor, info)
       noteImages.fillMenu(menu, editor, info)
+      this.imageInteract.fillMenu(menu, editor, info)
     }))
     this.setupPlaylist()
     this.addSettingTab(new AloudSettingTab(this.app, this))
@@ -391,6 +400,7 @@ export default class HanXunAloud extends Plugin {
       for (const f of INK_FORMS) body.removeClass(inkClass(f))
       body.removeClass('hanxun-aloud-no-cm-brush')
     }
+    this.imageInteract?.dispose(this.docs())
     this.narrator.stop()
     this.bar.unmount()
     this.preview.reset()
@@ -433,6 +443,7 @@ export default class HanXunAloud extends Plugin {
     if (s && playing !== null) s.listAt = list.items.indexOf(playing)
     if (this.prefs.rate !== rate || this.prefs.voiceZh !== voiceZh || this.prefs.voiceEn !== voiceEn) this.narrator.refresh()
     if (this.prefs.inkForm !== inkForm) this.applyInk()
+    this.applyImageInteract()
     for (const f of this.listWatchers) f()
     this.refreshUi()
   }
@@ -453,6 +464,11 @@ export default class HanXunAloud extends Plugin {
     if (this.narrator.active) this.onLine(this.narrator.cur)
   }
 
+  /** 图片交互设置改了（设置页、外部同步）：即时更新所有窗口的 body 类与灯箱观察器 */
+  applyImageInteract(): void {
+    this.imageInteract?.apply(this.docs())
+  }
+
   private noEditorBrush = false
 
   /** 每装上一个新版本说一声：装上了、在哪里点。也让人一眼看出插件到底装没装上（2026-11-18 那次就看不出来） */
@@ -469,13 +485,20 @@ export default class HanXunAloud extends Plugin {
     body.toggleClass('hanxun-aloud-no-cm-brush', this.noEditorBrush)
   }
 
+  /** 主窗口和每个拖出去的独立窗口的 document */
+  private docs(): Set<Document> {
+    const out = new Set<Document>([this.ribbon.doc])
+    this.app.workspace.iterateAllLeaves((leaf) => {
+      const doc = (leaf.view as { containerEl?: HTMLElement } | undefined)?.containerEl?.doc
+      if (doc) out.add(doc)
+    })
+    return out
+  }
+
   /** 主窗口和每个拖出去的独立窗口的 body（侧边栏的印在主窗口里） */
   private bodies(): Set<HTMLElement> {
-    const out = new Set<HTMLElement>([this.ribbon.doc.body])
-    this.app.workspace.iterateAllLeaves((leaf) => {
-      const body = (leaf.view as { containerEl?: HTMLElement } | undefined)?.containerEl?.doc.body
-      if (body) out.add(body)
-    })
+    const out = new Set<HTMLElement>()
+    for (const doc of this.docs()) out.add(doc.body)
     return out
   }
 

@@ -25,7 +25,7 @@ test('命令的 id：用户绑的快捷键记在它上面', () => {
 })
 
 test('data.json 的字段名', () => {
-  assert.deepEqual(Object.keys(DEFAULTS), ['rate', 'voiceZh', 'voiceEn', 'edgeRoute', 'contextMenu', 'mp3Folder', 'inkForm', 'inkPace', 'imageTools', 'imagesEnabled', 'imageFolder', 'imagesToJpeg', 'imageOptions', 'playlist'])
+  assert.deepEqual(Object.keys(DEFAULTS), ['rate', 'voiceZh', 'voiceEn', 'edgeRoute', 'contextMenu', 'mp3Folder', 'inkForm', 'inkPace', 'imageTools', 'imagesEnabled', 'imageFolder', 'imagesToJpeg', 'imageOptions', 'imageInteract', 'playlist'])
 })
 
 test('连法表的顺序：edgeRoute 存的是下标，只能往后加', () => {
@@ -36,7 +36,7 @@ test('连法表的顺序：edgeRoute 存的是下标，只能往后加', () => {
 
 test('CSS 类名：用户可能在自己的 CSS 片段里改高亮的样子', () => {
   const css = read('styles.css')
-  for (const c of ['hanxun-aloud-speaking', 'hanxun-aloud-ribbon', 'hanxun-aloud-status', 'hanxun-aloud-bar', 'hanxun-aloud-seal', 'hanxun-aloud-ji', 'hanxun-aloud-ink-line', 'hanxun-aloud-ink-wave', 'hanxun-aloud-brush-layer']) assert.ok(css.includes(`.${c}`), c)
+  for (const c of ['hanxun-aloud-speaking', 'hanxun-aloud-ribbon', 'hanxun-aloud-status', 'hanxun-aloud-bar', 'hanxun-aloud-seal', 'hanxun-aloud-ji', 'hanxun-aloud-ink-line', 'hanxun-aloud-ink-wave', 'hanxun-aloud-brush-layer', 'hanxun-aloud-img-no-resize', 'hanxun-aloud-img-no-zoom', 'hanxun-aloud-fix-video', 'hanxun-aloud-lightbox-bar', 'hanxun-aloud-lightbox-btn']) assert.ok(css.includes(`.${c}`), c)
 })
 
 test('墨线的样子：data.json 里存的名字，body 上的类是 hanxun-aloud-ink-<名字>', async () => {

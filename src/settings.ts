@@ -2,6 +2,8 @@
 // 设置：存在插件目录的 data.json。字段名发出去以后只加不改（CLAUDE.md「不能随手改的约定」，test/conventions.test.ts 冻着）。
 import { INK_PACE_MAX } from '../vendor/hanxunreader/contracts/src/level'
 import { INK_FORMS, InkForm } from './ink'
+import { DEFAULT_IMAGE_INTERACT, readImageInteract } from './images/interact-logic'
+import type { ImageInteractOptions } from './images/interact-logic'
 import { DEFAULT_IMAGE_OPTIONS, readImageOptions } from './images/preferences'
 import type { ImageOptions } from './images/preferences'
 import { DEFAULT_IMAGE_FOLDER } from './images/storage'
@@ -31,6 +33,8 @@ export interface Settings {
   imageFolder: string
   imagesToJpeg: boolean
   imageOptions: ImageOptions
+  /** Obsidian 1.13+ 图片交互增强（点击/光标展开源码、灯箱触发、禁用缩放、右键复制链接、灯箱按钮、修复嵌入视频），默认全关 */
+  imageInteract: ImageInteractOptions
   /** 朗读列表：排好的一串笔记、念到第几篇、加文件夹时的排法（2026-12-19 加） */
   playlist: Playlist
 }
@@ -51,6 +55,7 @@ export const DEFAULTS: Settings = {
   imageFolder: DEFAULT_IMAGE_FOLDER,
   imagesToJpeg: false,
   imageOptions: { ...DEFAULT_IMAGE_OPTIONS },
+  imageInteract: { ...DEFAULT_IMAGE_INTERACT },
   playlist: { ...DEFAULT_PLAYLIST, items: [] },
 }
 
@@ -77,6 +82,7 @@ export function readSettings(raw: unknown): Settings {
     imageFolder: typeof r['imageFolder'] === 'string' && r['imageFolder'].trim() ? r['imageFolder'] : DEFAULT_IMAGE_FOLDER,
     imagesToJpeg: r['imagesToJpeg'] === true,
     imageOptions: options,
+    imageInteract: readImageInteract(r['imageInteract']),
     playlist: readPlaylist(r['playlist']),
   }
 }
@@ -86,8 +92,12 @@ export function readSettings(raw: unknown): Settings {
  * 它们手里拿的是同一个，换了的话它们之后改的就落不到盘上
  */
 export function adoptSettings(mine: Settings, theirs: Settings): void {
-  const { imageOptions, playlist } = mine
-  Object.assign(mine, theirs, { imageOptions: Object.assign(imageOptions, theirs.imageOptions), playlist: Object.assign(playlist, theirs.playlist) })
+  const { imageOptions, imageInteract, playlist } = mine
+  Object.assign(mine, theirs, {
+    imageOptions: Object.assign(imageOptions, theirs.imageOptions),
+    imageInteract: Object.assign(imageInteract, theirs.imageInteract),
+    playlist: Object.assign(playlist, theirs.playlist),
+  })
 }
 
 /** 音色名写给人看：zh-CN-XiaoxiaoNeural → Xiaoxiao (zh-CN)，zh-CN-liaoning-XiaobeiNeural → Xiaobei (zh-CN-liaoning) */

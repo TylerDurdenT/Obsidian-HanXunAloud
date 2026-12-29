@@ -9,6 +9,7 @@ import { excludedImageNote } from './preferences'
 import type { ImageOptions } from './preferences'
 import { imageSource, mediaExtension, mediaKind, imageFolder, imageReferences, ImageStorage, markdownImageUrl, parentPath, remoteImages, remoteImageUrl, replaceImageUrl, sniffImage } from './storage'
 import type { ImageReference } from './storage'
+import { mediaTitle, urlFileName } from './title'
 
 type NoteEditor = MarkdownView | MarkdownFileInfo
 
@@ -75,10 +76,15 @@ export class NoteImages {
     const plain = transfer.getData('text/plain')
     const html = transfer.getData('text/html')
     if (!point && files.length && hasClipboardText(plain, html)) return
+    // 网页里「复制图片」给的文件名一律是 image.png，图注和真名在一起给的 HTML 里
     let source = ''
-    if (imageOptions.keepImageSource && images.length === 1 && /<img\b/i.test(html)) {
+    let caption = ''
+    if (images.length === 1 && /<img\b/i.test(html)) {
       const tags = new DOMParser().parseFromString(html, 'text/html').querySelectorAll('img[src]')
-      if (tags.length === 1) source = tags[0].getAttribute('src') ?? ''
+      if (tags.length === 1) {
+        source = tags[0].getAttribute('src') ?? ''
+        caption = mediaTitle(tags[0].getAttribute('alt') ?? '') || mediaTitle(urlFileName(source))
+      }
     }
     const binary = images.length > 0 && images.length === files.length
     let text = ''
@@ -115,7 +121,7 @@ export class NoteImages {
       for (const image of images) {
         try {
           const bytes = await image.file.arrayBuffer()
-          saved.push(await this.save(note, folder, image.file.name, image.ext, bytes, false))
+          saved.push(await this.save(note, folder, image.file.name, image.ext, bytes, false, caption))
         } catch (error) {
           failed++
           console.warn('[hanxun-aloud] image paste', error)
@@ -169,7 +175,7 @@ export class NoteImages {
       const folder = await this.destination(note)
       for (const remote of remotes) {
         try {
-          const image = await this.saveRemote(note, folder, remote.url)
+          const image = await this.saveRemote(note, folder, remote.url, remote.alt)
           edits.push(this.remoteEdit(note, image, remote, text))
         } catch (error) {
           failed++
@@ -277,7 +283,7 @@ export class NoteImages {
     return '![' + alt + '](' + url + ')'
   }
 
-  private async save(note: TFile, folder: string, original: string, ext: string, bytes: ArrayBuffer, linked: boolean): Promise<TFile> {
+  private async save(note: TFile, folder: string, original: string, ext: string, bytes: ArrayBuffer, linked: boolean, caption: string): Promise<TFile> {
     const { imagesToJpeg, imageOptions } = this.plugin.prefs
     const { compressionFormat, compressionQuality, compressMinKb, fileName, reuse } = imageOptions
     if (ext === 'png' && (linked ? imageOptions.compressLinked : imagesToJpeg) && bytes.byteLength >= compressMinKb * 1024) {
@@ -287,16 +293,12 @@ export class NoteImages {
         ext = compressionFormat === 'jpeg' ? 'jpg' : 'webp'
       }
     }
-    return this.storage.save(folder, ext, bytes, { template: fileName, reuse, notePath: note.path, original })
+    return this.storage.save(folder, ext, bytes, { template: fileName, reuse, notePath: note.path, original, caption })
   }
 
-  private async saveRemote(note: TFile, folder: string, url: string): Promise<TFile> {
+  private async saveRemote(note: TFile, folder: string, url: string, caption: string): Promise<TFile> {
     const { ext, bytes } = await downloadMedia(url, this.plugin.prefs.imageOptions)
-    const rawName = /^data:/i.test(url) ? 'image' : new URL(url).pathname.split('/').pop() ?? ''
-    const original = rawName.replace(/(?:%[0-9a-f]{2})+/gi, (encoded) => {
-      try { return decodeURIComponent(encoded) } catch { return encoded }
-    })
-    return this.save(note, folder, original, ext, bytes, true)
+    return this.save(note, folder, urlFileName(url), ext, bytes, true, caption)
   }
 
   private remoteEdit(note: TFile, image: TFile, remote: NoteImage, source: string): Edit {
@@ -346,14 +348,14 @@ export class NoteImages {
     }
     for (const image of images) {
       if (remoteImageUrl(image.url)) {
-        await attempt(async () => this.remoteEdit(note, await this.saveRemote(note, folder, image.url), image, before))
+        await attempt(async () => this.remoteEdit(note, await this.saveRemote(note, folder, image.url, image.alt), image, before))
         continue
       }
       const local = this.resolveImage(note, image.url)
       if (!local || parentPath(local.file.path) === folder) continue
       await attempt(async () => {
         const { file, ext } = local
-        const saved = await this.save(note, folder, file.name, ext, await vault.readBinary(file), true)
+        const saved = await this.save(note, folder, file.name, ext, await vault.readBinary(file), true, image.alt)
         return this.remoteEdit(note, saved, image, before)
       })
     }

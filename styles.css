@@ -550,3 +550,49 @@ body {
 .hanxun-aloud-list .hx-list-act:focus-visible {
   opacity: 1;
 }
+
+/* ---- Obsidian 1.13+ 图片交互增强（按 body 上的类生效，关掉即刻还原） ---- */
+.hanxun-aloud-img-no-resize .cm-content .image-embed .image-resize-corner,
+.hanxun-aloud-img-no-resize .cm-image-reveal-tooltip .image-embed .image-resize-corner {
+  display: none;
+}
+
+.hanxun-aloud-img-no-zoom .cm-content .image-embed .embed-actions .embed-action:not(.edit-block-button),
+.hanxun-aloud-img-no-zoom .cm-image-reveal-tooltip .image-embed .embed-actions .embed-action:not(.edit-block-button) {
+  display: none;
+}
+
+.hanxun-aloud-fix-video .markdown-preview-view .video-embed > video,
+.hanxun-aloud-fix-video .markdown-source-view .video-embed > video {
+  position: relative;
+  z-index: 1;
+}
+
+/* 原生全屏灯箱顶栏的快捷按钮条 */
+.hanxun-aloud-lightbox-bar {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--background-primary) 86%, transparent);
+  backdrop-filter: blur(10px);
+  box-shadow: var(--shadow-s);
+}
+
+.hanxun-aloud-lightbox-btn {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  color: var(--text-muted);
+}
+
+.hanxun-aloud-lightbox-btn:hover {
+  color: var(--text-normal);
+}

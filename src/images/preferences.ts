@@ -26,8 +26,8 @@ export interface ImageOptions {
 
 export const DEFAULT_IMAGE_OPTIONS: ImageOptions = {
   destination: 'note',
-  // 笔记名打头、原图名在后，一眼看得出是哪篇的哪张（2026-12-11 作者嫌哈希名认不出）
-  fileName: '${notename}-${originalname}',
+  // 笔记名说明是哪篇的，说明（图注，没有就用像样的原名）说明是哪张（2026-12-29 作者定）
+  fileName: '${notename}-${title}',
   reuse: true,
   linkStyle: 'preserve',
   followNote: true,
@@ -43,13 +43,16 @@ export const DEFAULT_IMAGE_OPTIONS: ImageOptions = {
   excludedFolders: '',
 }
 
+/** 上一版的默认名。设置是整份存盘的，存着它的人是没改过，跟着换成新默认 */
+const OLD_DEFAULT_NAME = '${notename}-${originalname}'
+
 export function readImageOptions(raw: unknown, legacyCompression = false): ImageOptions {
   const values = raw && typeof raw === 'object' ? raw as Partial<ImageOptions> : {}
   const defaults = DEFAULT_IMAGE_OPTIONS
   return {
     ...values,
     destination: IMAGE_DESTINATIONS.find((mode) => values.destination === mode) ?? defaults.destination,
-    fileName: typeof values.fileName === 'string' && values.fileName.trim() ? values.fileName : defaults.fileName,
+    fileName: typeof values.fileName === 'string' && values.fileName.trim() && values.fileName !== OLD_DEFAULT_NAME ? values.fileName : defaults.fileName,
     reuse: typeof values.reuse === 'boolean' ? values.reuse : defaults.reuse,
     linkStyle: IMAGE_LINK_STYLES.find((style) => values.linkStyle === style) ?? defaults.linkStyle,
     followNote: typeof values.followNote === 'boolean' ? values.followNote : defaults.followNote,

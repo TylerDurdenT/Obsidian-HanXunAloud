@@ -4,7 +4,7 @@
 import type { Sentence } from './types.js'
 import type { SectionText } from './text.js'
 
-export const SPLITTER = 3
+export const SPLITTER = 4
 
 /** 一句最长多少个 UTF-16 字。太长的句子合成慢、出错重来代价大，在逗号处再切。 */
 export const MAX_SENTENCE = 200
@@ -18,6 +18,9 @@ const ABBR = new Set(['mr', 'mrs', 'ms', 'dr', 'st', 'prof', 'sr', 'jr', 'vs', '
 
 // 网址，到最后一个字母、数字、斜杠这类字为止；末尾的「?」「.」是句子的，不算进来
 const URL_IN_TEXT = /(?:https?:\/\/|\bwww\.)[!#-;=?-~]*[A-Za-z0-9/=&#_%+~-]/gi
+
+// 比这还长的不当网址护着
+const URL_MAX = 2000
 
 const isSpace = (c: string | undefined) => c === undefined || /\s/.test(c)
 const isHigh = (code: number) => code >= 0xd800 && code <= 0xdbff
@@ -62,11 +65,17 @@ function ends(text: string, from: number, to: number): number[] {
 // 太长的一段在 MAX_SENTENCE 以内最后一个逗号、空格处切；没有就硬切，但不切开代理对
 function cut(text: string, start: number, end: number): Array<[number, number]> {
   const out: Array<[number, number]> = []
+  if (end - start <= MAX_SENTENCE) return [[start, end]]
+  // 不在网址中间切：切开了前一句末尾念「https」，后一句把剩下的路径一个个字母念出来。整条留着送去合成时只念网站名，
+  // 这一句长过上限也不怕。长得不像网址的（坏文件里的一大串）不管
+  const urls = [...text.slice(start, end).matchAll(URL_IN_TEXT)].filter(m => m[0].length <= URL_MAX)
+    .map(m => [start + m.index, start + m.index + m[0].length] as const)
+  const inUrl = (k: number) => urls.find(([a, b]) => a < k && k < b)
   let s = start
   while (end - s > MAX_SENTENCE) {
     let at = -1
     for (let k = s + MAX_SENTENCE; k > s + MAX_SENTENCE / 4; k--) {
-      if (SOFT_BREAK.includes(text[k - 1]!)) {
+      if (SOFT_BREAK.includes(text[k - 1]!) && inUrl(k) === undefined) {
         at = k
         break
       }
@@ -74,12 +83,16 @@ function cut(text: string, start: number, end: number): Array<[number, number]> 
     if (at < 0) {
       at = s + MAX_SENTENCE
       if (isHigh(text.charCodeAt(at - 1))) at--
+      const u = inUrl(at)
+      if (u !== undefined) at = hasWords(text.slice(s, u[0])) ? u[0] : u[1]
+      if (at === end) break
     }
     // 剩下的尾巴要是只有标点，会被当成空句扔掉，那就把切点往前挪，让尾巴带上几个字。
     // 尾巴比前半还长（一个字后面一长串分隔线）就挪不动了，剩下的整个算一句；不这样切点会挪到这句开头前面，一直往回转
     if (!hasWords(text.slice(at, end))) {
       at -= end - at
       if (isHigh(text.charCodeAt(at - 1))) at--
+      at = inUrl(at)?.[0] ?? at
       if (at <= s) break
     }
     out.push([s, at])

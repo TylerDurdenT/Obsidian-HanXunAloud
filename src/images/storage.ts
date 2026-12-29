@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { TFile, Vault } from 'obsidian'
 import type { ImageDestination, ImageOptions } from './preferences'
+import { mediaTitle } from './title'
 
 export const DEFAULT_IMAGE_FOLDER = '_localimage/${notename}'
 
@@ -21,15 +22,21 @@ export function imageFolder(template: string, notePath: string, destination: Exc
 const noteName = (path: string): string => (path.split('/').pop() ?? '').replace(/\.md$/i, '')
 
 export function imageName(
-  template: string, ext: string, hash: string, notePath: string, originalName: string, now = new Date(),
+  template: string, ext: string, hash: string, notePath: string, originalName: string, caption = '', now = new Date(),
 ): string {
   const base = (originalName.split(/[\\/]/).pop() ?? '').replace(/\.[^.]+$/, '')
   // 网页图片常是哈希、UUID、随机串这类乱码名，放进文件名里也认不出，换成 image
   const filename = /^[0-9a-f]{16,}$|^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(base) ||
     /^(?=.*\d)(?=.*[a-z])(?=.*[A-Z])[A-Za-z0-9]{20,}$/.test(base) ? '' : base
   const date = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, '0')).join('')
-  const values: Record<string, string> = { hash, originalname: filename || 'image', notename: noteName(notePath), date }
-  const expanded = template.replace(/\$\{(hash|originalname|notename|date)\}/g, (_, key: string) => values[key])
+  const note = noteName(notePath)
+  // 这篇存过的图再收一次（换了目录），原名里已经有笔记名，去掉再拼
+  const saved = base.startsWith(note) && /^(?:$|[- ])/.test(base.slice(note.length))
+  const title = mediaTitle(caption) || mediaTitle(saved ? base.slice(note.length + 1) : base)
+  const values: Record<string, string> = { hash, originalname: filename || 'image', notename: note, date, title }
+  // 没有说明时连它前后的连接符一起去掉，不留「摘录-」
+  const wanted = title ? template : template.replace(/[-_ ]*\$\{title\}/g, '').replace(/^[-_ ]+/, '')
+  const expanded = (wanted || '${notename}').replace(/\$\{(hash|originalname|notename|date|title)\}/g, (_, key: string) => values[key])
   const stem = Array.from(expanded.replace(/[<>:"/\\|?*\p{Cc}]/gu, '-').trim())
     .slice(0, 100).join('').replace(/[. ]+$/, '')
   const safeStem = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$)/i.test(stem) ? '_' + stem : stem
@@ -124,6 +131,7 @@ interface Naming {
   reuse: boolean
   notePath: string
   original: string
+  caption?: string
 }
 
 export class ImageStorage {
@@ -146,12 +154,12 @@ export class ImageStorage {
 
   async save(
     folder: string, ext: string, bytes: ArrayBuffer,
-    { template, reuse, notePath, original }: Naming = { template: '${hash}', reuse: true, notePath: '', original: '' },
+    { template, reuse, notePath, original, caption }: Naming = { template: '${hash}', reuse: true, notePath: '', original: '' },
   ): Promise<TFile> {
     const hash = await crypto.subtle.digest('SHA-256', bytes)
     const hex = Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('')
-    const name = imageName(template, ext, hex.slice(0, 32), notePath, original)
-    const legacy = reuse ? imageName(template, ext, hex, notePath, original) : name
+    const name = imageName(template, ext, hex.slice(0, 32), notePath, original, caption)
+    const legacy = reuse ? imageName(template, ext, hex, notePath, original, caption) : name
     const key = folder.toLowerCase()
     const previous = this.pending.get(key)
     const write = (previous?.catch(() => undefined) ?? Promise.resolve())

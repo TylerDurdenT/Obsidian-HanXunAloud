@@ -31,8 +31,9 @@ No account, no API key, no Python.
 <details>
 <summary><strong>Optional extra (off by default):</strong> Save pasted, dropped, and web images/audio/video next to the note</summary>
 
-- **Save images next to the note** (optional, off by default). Turn on “Enable media localization” under **Image, audio and video attachments** first; until then the plugin leaves pastes, drops and the context menu alone. Then turn on “Save pasted and dropped images” to store pasted and dropped image files in `_localimage/${notename}` beside each Markdown note. In **Image, audio and video attachments**, choose a location relative to the note, a vault folder, or the Obsidian default. Set the filename template, duplicate handling, link format, and excluded folders there. PNG compression has independent switches for pasted/dropped and localized images, with JPEG or WebP and adjustable quality. Use the editor context menu to localize the image at the cursor, images in a selection, or the whole note. Localization downloads web images, saves embedded data images and copies existing vault images, updating the links in that note. The originals remain available to other notes.
+- **Save images next to the note** (optional, off by default). Turn on “Enable media localization” under **Image, audio and video attachments** first; until then the plugin leaves pastes, drops and the context menu alone. Then turn on “Save pasted and dropped images” to store pasted and dropped image files in `_localimage/${notename}` beside each Markdown note. In **Image, audio and video attachments**, choose a location relative to the note, a vault folder, or the Obsidian default. Files are named after the note plus the image's caption or original name, such as `Notes-flowchart.png`; unreadable names (hashes, random strings) are dropped and files are numbered instead. Set the filename template, duplicate handling, link format, and excluded folders there. PNG compression has independent switches for pasted/dropped and localized images, with JPEG or WebP and adjustable quality. Use the editor context menu to localize the image at the cursor, images in a selection, or the whole note. Localization downloads web images, saves embedded data images and copies existing vault images, updating the links in that note. The originals remain available to other notes.
 - **Audio and video** are opt-in separately. Pasted files, dropped files and embedded direct links such as `![clip](https://example.org/clip.mp4)` share the same storage rules. Enable pasted web media localization for automatic downloads. **Keep original image URLs** adds a hidden HTML comment after the local image. Copy Markdown source to include the URL.
+- **Image interactions** (Obsidian 1.13 or later, each one off by default). Reveal the Markdown link when you click an image or move the cursor onto it, open the fullscreen viewer only on double-click or not at all, disable drag-resizing, and add copy actions to the context menu and the fullscreen viewer.
 
 </details>
 
@@ -88,8 +89,9 @@ License: AGPL-3.0-or-later.
 <details>
 <summary><strong>附加可选功能（默认关闭）：</strong>把粘贴、拖入和网页里的图片与音视频存到笔记旁</summary>
 
-- **图片存到笔记旁**（可选，默认关）。先在「图片与音视频附件」里打开「启用媒体本地化」，没打开时插件不碰粘贴、拖入和右键菜单。再打开「接管粘贴和拖入的图片」，粘贴或拖入的图片文件会直接存进 Markdown 笔记旁的 `_localimage/${notename}`。在「图片与音视频附件」里可以选相对笔记、相对库根或跟随 Obsidian 附件设置，还可设命名模板、同图复用、链接格式和排除目录。压缩可以分别针对粘贴拖入和本地化的 PNG，格式可选 JPEG 或 WebP，质量也可调。编辑器右键可以本地化某一张图片、所选范围或整篇笔记。这个操作会下载网页图片、另存内嵌图片，或把库内图片复制过来并更新本篇链接。其他笔记仍可引用原图。
+- **图片存到笔记旁**（可选，默认关）。先在「图片与音视频附件」里打开「启用媒体本地化」，没打开时插件不碰粘贴、拖入和右键菜单。再打开「接管粘贴和拖入的图片」，粘贴或拖入的图片文件会直接存进 Markdown 笔记旁的 `_localimage/${notename}`。在「图片与音视频附件」里可以选相对笔记、相对库根或跟随 Obsidian 附件设置，还可设命名模板、同图复用、链接格式和排除目录。文件默认叫「笔记名-说明」，说明取图注或原名，比如「摘录-流程图.png」；哈希、随机串这类认不出的名字不留，改用编号。压缩可以分别针对粘贴拖入和本地化的 PNG，格式可选 JPEG 或 WebP，质量也可调。编辑器右键可以本地化某一张图片、所选范围或整篇笔记。这个操作会下载网页图片、另存内嵌图片，或把库内图片复制过来并更新本篇链接。其他笔记仍可引用原图。
 - **本地化音频、视频**分别默认关闭。开启后，粘贴、拖入的文件和笔记里嵌入的直链（如 `![片段](https://example.org/clip.mp4)`）共用上述存储规则。想自动下载粘贴的嵌入内容，再打开「粘贴网页时本地化媒体」。打开「保留网络图片原链接」后，原网址会写进本地图片后的 HTML 注释。复制 Markdown 源码就能带上网址。
+- **图片交互**（Obsidian 1.13 以上，每一项都默认关）。单击或光标移到图片上就展开 Markdown 链接，全屏看图改成双击才打开或干脆关掉，不让拖拽缩放，右键菜单和全屏查看器里加上复制图片、复制链接。
 
 </details>
 
